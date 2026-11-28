@@ -1,0 +1,476 @@
+const canvas = document.querySelector('#horizon');
+const descent = document.querySelector('.descent');
+const scene = document.querySelector('.scene');
+const heroContents = [...scene.querySelectorAll(':scope > .wrap')];
+const typedName = document.querySelector('#typed-name');
+const fullName = typedName.textContent;
+const nickname = 'MatarKulcha';
+const subtitle = document.querySelector('.subtitle-visual');
+const subtitleLines = [...subtitle.children].filter(element => element.tagName === 'SPAN');
+const englishSubtitle = subtitleLines.map(line => line.textContent);
+const subtitleScripts = [
+  { language: 'zh-Hans', glyphs: ['立志成为博学家。', '在德里学习计算机科学。'] },
+  { language: 'ja', glyphs: ['博学多才を目指して。', 'デリーで情報科学を専攻。'] },
+  { language: 'en', glyphs: ['01000001 01010011 01010000', '01000011 01010011 01000100'] }
+];
+const scrambleDuration = 1500;
+const scrambleFrames = 12;
+const resolveFrames = 4;
+const heroImage = document.createElement('canvas');
+const painter = heroImage.getContext('2d');
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const gl = canvas.getContext('webgl', { alpha: false, antialias: false });
+
+const lensWidth = 640;
+const lensHeight = 512;
+const criticalImpact = Math.sqrt(27) / 2;
+const maxImpact = 17;
+const maxAngle = Math.PI * 2;
+
+// Sample Schwarzschild null geodesics in the plane of each ray. The table
+// stores inverse radius against impact parameter and swept angle.
+function radialAcceleration(u) {
+  return (1.5 * u - 1) * u;
+}
+
+function buildLensTable() {
+  const pixels = new Uint8Array(lensWidth * lensHeight * 4);
+  const step = maxAngle / (lensHeight - 1);
+  for (let column = 0; column < lensWidth; column++) {
+    const x = 2 * column / (lensWidth - 1) - 1;
+    const span = x < 0 ? criticalImpact : maxImpact - criticalImpact;
+    const impact = Math.max(.03, criticalImpact + Math.sign(x) * x * x * span);
+    let u = 0;
+    let velocity = 1 / impact;
+    pixels[column * 4 + 2] = 255;
+    for (let row = 1; row < lensHeight; row++) {
+      const a1 = radialAcceleration(u);
+      const v2 = velocity + step * a1 / 2;
+      const a2 = radialAcceleration(u + step * velocity / 2);
+      const v3 = velocity + step * a2 / 2;
+      const a3 = radialAcceleration(u + step * v2 / 2);
+      const v4 = velocity + step * a3;
+      const a4 = radialAcceleration(u + step * v3);
+      u += step * (velocity + 2 * v2 + 2 * v3 + v4) / 6;
+      velocity += step * (a1 + 2 * a2 + 2 * a3 + a4) / 6;
+      if (u <= 0 || u >= 1) break;
+      const value = Math.round(u * 65535);
+      const index = (row * lensWidth + column) * 4;
+      pixels[index] = value >> 8;
+      pixels[index + 1] = value & 255;
+      pixels[index + 2] = 255;
+    }
+  }
+  return pixels;
+}
+
+function initialize() {
+  if (!gl) return null;
+  const vertices = 'attribute vec2 position; void main(){gl_Position=vec4(position,0.,1.);}';
+  const fragment = `
+    precision highp float;
+    uniform vec2 size;
+    uniform float progress;
+    uniform float depth;
+    uniform float orbitTime;
+    uniform float overlay;
+    uniform sampler2D hero;
+    uniform sampler2D lens;
+    const float PI = 3.14159265;
+    const float criticalImpact = 2.59807621;
+    const float horizon = .173;
+
+    float hash(vec2 p) {
+      return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+    }
+    float noise(vec2 p) {
+      vec2 i = floor(p), f = fract(p);
+      f = f*f*(3.-2.*f);
+      return mix(mix(hash(i), hash(i+vec2(1,0)), f.x),
+                 mix(hash(i+vec2(0,1)), hash(i+1.), f.x), f.y);
+    }
+    float dust(vec2 p) {
+      return .57*noise(p) + .25*noise(p*2.03+2.) + .12*noise(p*4.11) + .06*noise(p*8.17);
+    }
+    mat2 rotation(float a) { return mat2(cos(a), sin(a), -sin(a), cos(a)); }
+
+    vec3 sky(vec2 p) {
+      float nebula = dust(p*3.4+12.);
+      vec3 color = vec3(.013,.014,.022) + pow(nebula,3.)*vec3(.11,.093,.103);
+      for (int i=0;i<3;i++) {
+        float layer = float(i);
+        vec2 q = p*(29.+layer*43.)+layer*8.2;
+        vec2 cell = floor(q);
+        float seed = hash(cell+layer*4.);
+        vec2 offset = .18+.64*vec2(hash(cell+7.),hash(cell+31.));
+        float point = exp(-length(fract(q)-offset)*(19.+layer*8.));
+        color += mix(vec3(.61,.72,1.),vec3(1.,.8,.59),hash(cell+8.))
+               * point * step(.956,seed) * (.4+seed*.35);
+      }
+      return color;
+    }
+
+    vec3 diskColor(float radius, float azimuth, float light, float timeDelay) {
+      // Inner material orbits faster. Periodic coordinates keep the flow seamless.
+      float speed = .23 + .45*exp(-radius*3.5);
+      float orbit = azimuth + (orbitTime-timeDelay)*speed;
+      vec2 flow = vec2(cos(orbit),sin(orbit));
+      float folds = dust(flow*3.2 + vec2(radius*16.,radius*11.));
+      float wisps = dust(flow*6.4 + vec2(radius*69.+folds*2.8,radius*31.));
+      float stripes = .5+.5*cos(radius*143.+folds*2.7+wisps*.8);
+      float heat = light*(.32+.79*folds+.36*wisps)*(.82+.18*stripes);
+      return vec3(1.45,.46,.065)*heat
+           + vec3(1.42,1.08,.52)*pow(heat,2.2)
+           + vec3(1.1,1.03,.78)*pow(heat,3.3);
+    }
+
+    float inverseRadius(float impact, float sweep) {
+      float offset = impact-criticalImpact;
+      float span = offset < 0. ? criticalImpact : 17.-criticalImpact;
+      float column = .5+.5*sign(offset)*sqrt(abs(offset)/span);
+      vec2 uv = (vec2(column,sweep/(2.*PI))*vec2(639.,511.)+.5)/vec2(640.,512.);
+      vec3 sampleValue = texture2D(lens,uv).rgb;
+      return sampleValue.b > .999 ? dot(sampleValue.rg,vec2(65280.,255.))/65535. : 0.;
+    }
+
+    vec3 diskIntersection(float impact, vec2 direction, float sweep, float imageOrder) {
+      float u = inverseRadius(impact,sweep);
+      float radius = 1./max(u,.0001);
+      float extent = smoothstep(2.95,3.8,radius)*(1.-smoothstep(9.,13.3,radius));
+      if (extent <= 0.) return vec3(0.);
+      float orbit = atan(cos(sweep)*.989-sin(sweep)*direction.y*.147,
+                          sin(sweep)*direction.x);
+      float beaming = mix(.36,1.45,1.-smoothstep(-.68,.85,direction.x));
+      float heat = extent*beaming*(.60+.37*exp(-(radius-4.)*.20))
+                   * mix(1.19,.53,imageOrder);
+      return diskColor(radius*.062,orbit,heat,imageOrder*1.45);
+    }
+
+    vec3 exterior(vec2 plane, vec2 center, float zoom) {
+      vec2 p = (plane-center)/zoom;
+      vec2 q = rotation(-.24)*p;
+      float r = length(q);
+      vec2 direction = q/max(r,.0001);
+      float impact = r*(criticalImpact/horizon);
+      vec2 bend = p*(1.+.047/(dot(p,p)+.034));
+      float shadow = smoothstep(horizon-.002,horizon+.002,r);
+      vec3 space = sky(bend+vec2(.38,-.21))*.85;
+      float scatter = exp(-abs(q.x+.24)*2.1-abs(q.y)*4.);
+      space += vec3(.077,.039,.019)*scatter;
+      vec3 color = mix(vec3(.006,.004,.004),space,shadow);
+      if (impact < 17.) {
+        // The first intersection covers both the foreground and the upper arc.
+        // A ray that bends farther can expose the secondary image below.
+        float sweep = atan(.147,-direction.y*.989);
+        color += diskIntersection(impact,direction,sweep,0.);
+        color += diskIntersection(impact,direction,sweep+PI,1.);
+      }
+      float a = atan(q.y,q.x+.000001);
+      float thin = exp(-abs(r-horizon-.001)*370.);
+      float shimmer = .65+.35*noise(vec2(cos(a-orbitTime*.53),sin(a-orbitTime*.53))*33.);
+      color += vec3(.78,.37,.114)*thin*shimmer*.45;
+      color += vec3(.13,.049,.013)*exp(-abs(q.x+.21)*4.8-abs(q.y)*11.);
+      return color;
+    }
+
+    vec3 passage(vec2 p, float force) {
+      float r = length(p);
+      float a = atan(p.y,p.x+.000001);
+      vec2 direction = p/max(r,.0001);
+      float angle = a + .14*log(1.+r*8.) + depth*.48;
+      vec2 coil = vec2(cos(angle),sin(angle));
+      float bands = dust(coil*9.3+vec2(r*.39,depth*.9));
+      float filament = pow(dust(coil*54.0+depth*.24),5.);
+      float wall = smoothstep(.06,.68,r);
+      vec3 color = vec3(.015,.012,.021);
+      color += vec3(.21,.119,.151) * bands * wall;
+      color += vec3(.97,.48,.22) * filament * wall * (.45+force*1.1);
+      color += vec3(.045,.022,.014)*wall*pow(.5+.5*sin(a*7.+depth),3.);
+      // Radial samples share an angle and span a long range along each ray.
+      for (int i=0;i<6;i++) {
+        float f = float(i)/5.;
+        float separation = force*(.02+.35*f*f);
+        vec2 stretched = (p-direction*separation*r) * (1.1-.25*force);
+        color += max(sky(stretched+vec2(depth*.34,-.41))-.033,vec3(0.))
+               * (.12+.08*force);
+      }
+      return color;
+    }
+
+    void main() {
+      vec2 uv = gl_FragCoord.xy/size;
+      float aspect = size.x/size.y;
+      vec2 plane = (uv-.5)*vec2(aspect,1.);
+      float wide = smoothstep(.72,1.2,aspect);
+      vec2 start = mix(vec2(.035,.205),vec2(aspect*.21,.035),wide);
+      float plunge = smoothstep(.13,.88,progress);
+      vec2 center = mix(start,vec2(0.),smoothstep(0.,.55,progress));
+      float initialZoom = mix(.78,1.26,wide);
+      float push = initialZoom + 4.4*pow(plunge,2.4);
+      float edge = max(abs(uv.x-.5),abs(uv.y-.5))*2.;
+      float warp = smoothstep(.21,.83,progress);
+      float radial = length(plane);
+      vec2 twisted = rotation(warp*(.15+.47*edge)) * plane;
+      vec2 opticallyWarped = twisted/(1.+warp*(1.7*edge*edge+.65*radial));
+      float dive = smoothstep(.45,.83,progress);
+      vec3 color = vec3(0.);
+      if (dive < 1.) color += exterior(opticallyWarped,center,push)*(1.-dive);
+      if (dive > 0.) color += passage(plane,1.-smoothstep(.83,1.,progress))*dive;
+      color += vec3(.22,.072,.024)*edge*edge*warp*(1.-dive);
+      color = 1.-exp(-color*1.47);
+      color = pow(color,vec3(.91));
+      if (overlay > 0.) {
+        // Inverse polar warp of the opening typography and controls.
+        float pull = smoothstep(.025,.65,progress);
+        vec2 toward = plane-center;
+        float distance = length(toward);
+        float angle = pull*(.14+.66*exp(-distance*3.));
+        float sourceRadius = pow(distance+.00001,1.-.43*pull)*exp(1.14*pull);
+        vec2 source = mix(center,start,pull*.72)
+                    + rotation(-angle)*(toward/max(distance,.00001))*sourceRadius;
+        vec2 sampleUV = source/vec2(aspect,1.)+.5;
+        if (all(greaterThanEqual(sampleUV,vec2(0.))) && all(lessThanEqual(sampleUV,vec2(1.)))) {
+          vec4 ink = texture2D(hero,vec2(sampleUV.x,1.-sampleUV.y));
+          float fade = overlay*(1.-smoothstep(.49,.75,progress));
+          color = mix(color,ink.rgb,ink.a*fade);
+        }
+      }
+      gl_FragColor = vec4(color,1.);
+    }`;
+  const program = gl.createProgram();
+  for (const [type, source] of [[gl.VERTEX_SHADER, vertices], [gl.FRAGMENT_SHADER, fragment]]) {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) return null;
+    gl.attachShader(program, shader);
+  }
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
+  gl.useProgram(program);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const position = gl.getAttribLocation(program, 'position');
+  gl.enableVertexAttribArray(position);
+  gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
+  const texture = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, texture);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+  gl.activeTexture(gl.TEXTURE1);
+  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, lensWidth, lensHeight, 0, gl.RGBA, gl.UNSIGNED_BYTE, buildLensTable());
+  gl.uniform1i(gl.getUniformLocation(program, 'lens'), 1);
+  gl.activeTexture(gl.TEXTURE0);
+  const names = ['size', 'progress', 'depth', 'orbitTime', 'overlay'];
+  return Object.fromEntries(names.map(name => [name, gl.getUniformLocation(program, name)]));
+}
+
+// Paint the live hero layout once per viewport size. Native elements stay in
+// the document and regain their visual representation when scrolling back.
+function paintHero(ratio) {
+  if (!painter) return false;
+  heroImage.width = canvas.width;
+  heroImage.height = canvas.height;
+  const origin = scene.getBoundingClientRect();
+  painter.setTransform(ratio, 0, 0, ratio, 0, 0);
+  const range = document.createRange();
+  for (const group of heroContents) {
+    for (const element of [group, ...group.querySelectorAll('a, .name-visual .name-caret')]) {
+      const style = getComputedStyle(element);
+      const rect = element.getBoundingClientRect();
+      const x = rect.left - origin.left;
+      const y = rect.top - origin.top;
+      painter.fillStyle = style.backgroundColor;
+      painter.fillRect(x, y, rect.width, rect.height);
+      if (parseFloat(style.borderBottomWidth)) {
+        painter.fillStyle = style.borderBottomColor;
+        painter.fillRect(x, y + rect.height - parseFloat(style.borderBottomWidth), rect.width, parseFloat(style.borderBottomWidth));
+      }
+      if (parseFloat(style.borderLeftWidth)) {
+        painter.strokeStyle = style.borderLeftColor;
+        painter.lineWidth = parseFloat(style.borderLeftWidth);
+        painter.strokeRect(x, y, rect.width, rect.height);
+      }
+    }
+
+    const walker = document.createTreeWalker(group, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      const style = getComputedStyle(node.parentElement);
+      if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') continue;
+      painter.font = style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily;
+      painter.letterSpacing = style.letterSpacing === 'normal' ? '0px' : style.letterSpacing;
+      painter.fillStyle = style.color;
+      const metrics = painter.measureText('Hg');
+      const ascent = metrics.fontBoundingBoxAscent ?? parseFloat(style.fontSize)*.8;
+      const descent = metrics.fontBoundingBoxDescent ?? parseFloat(style.fontSize)*.2;
+      for (const word of node.data.matchAll(/\S+/g)) {
+        range.setStart(node, word.index);
+        range.setEnd(node, word.index + word[0].length);
+        const rect = range.getBoundingClientRect();
+        if (!rect.width || !rect.height) continue;
+        const x = rect.left - origin.left;
+        const baseline = rect.top - origin.top + (rect.height + ascent - descent)/2;
+        painter.fillText(word[0], x, baseline);
+        if (style.textDecorationLine.includes('underline')) {
+          const offset = parseFloat(style.fontSize)*.22;
+          painter.fillRect(x, baseline + offset, rect.width, 1);
+        }
+      }
+    }
+  }
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, heroImage);
+  return true;
+}
+
+let shader = initialize();
+if (!shader) canvas.hidden = true;
+let heroReady = false;
+canvas.addEventListener('webglcontextlost', event => {
+  event.preventDefault();
+  canvas.hidden = true;
+  heroReady = false;
+  schedule();
+});
+canvas.addEventListener('webglcontextrestored', () => {
+  shader = initialize();
+  canvas.hidden = !shader;
+  schedule();
+});
+
+const typingPhases = [
+  { text: fullName, hold: 2300, erase: true, step: 58 },
+  { text: nickname, hold: 1550, erase: false, step: 110 },
+  { text: nickname, hold: 0, erase: true, step: 68 },
+  { text: fullName, hold: 0, erase: false, step: 98 }
+];
+const typingDuration = typingPhases.reduce((sum, phase) => sum + phase.hold + phase.text.length * phase.step, 0);
+
+function nameAt(elapsed) {
+  let time = elapsed % typingDuration;
+  for (const { text, hold, erase, step } of typingPhases) {
+    const span = hold + text.length * step;
+    if (time >= span) {
+      time -= span;
+      continue;
+    }
+    const changes = Math.floor(Math.max(0, time - (erase ? hold : 0)) / step);
+    return text.slice(0, erase ? text.length - changes : changes);
+  }
+  return fullName;
+}
+
+let frame = 0;
+let lastDraw = -Infinity;
+let orbitTime = 0;
+let nameTime = 0;
+let lastNameTick = null;
+let subtitleFrame = scrambleFrames + resolveFrames;
+
+function pickGlyph(glyphs) {
+  return glyphs[Math.floor(Math.random() * glyphs.length)];
+}
+
+function updateSubtitle(elapsed) {
+  const end = scrambleFrames + resolveFrames;
+  const index = Math.min(end, Math.floor(elapsed / scrambleDuration * end));
+  if (index === subtitleFrame) return;
+  subtitleFrame = index;
+
+  const script = index < scrambleFrames ? subtitleScripts[index % subtitleScripts.length] : null;
+  subtitle.lang = script?.language ?? 'en';
+  subtitle.classList.toggle('subtitle-binary', script === subtitleScripts[2]);
+  subtitleLines.forEach((element, line) => {
+    if (script) {
+      const glyphs = script.glyphs[line];
+      const pool = glyphs.replace(/[\s。]/g, '');
+      element.textContent = glyphs.replace(/[^\s。]/g, () => pickGlyph(pool));
+      return;
+    }
+    const text = englishSubtitle[line];
+    const resolved = Math.ceil(text.length * (index - scrambleFrames) / resolveFrames);
+    element.textContent = text.slice(0, resolved)
+      + text.slice(resolved).replace(/[^\s.]/g, () => pickGlyph('01#*'));
+  });
+  heroReady = false;
+}
+
+function render(now) {
+  frame = 0;
+  const bounds = descent.getBoundingClientRect();
+  const travel = Math.max(1, bounds.height - scene.clientHeight);
+  const inside = bounds.bottom <= scene.clientHeight;
+  const progress = reduced.matches ? Number(inside) : Math.min(1, Math.max(0, -bounds.top / travel));
+  const depth = reduced.matches ? 0 : Math.max(0, scene.clientHeight - bounds.bottom) / scene.clientHeight;
+  const animating = !reduced.matches && progress < .83 && !document.hidden;
+  document.body.classList.toggle('within', inside);
+  descent.style.setProperty('--progress', progress);
+
+  const typing = animating && progress <= .008;
+  if (typing && lastNameTick !== null) nameTime += Math.min(100, now - lastNameTick);
+  lastNameTick = typing ? now : null;
+  if (typing || reduced.matches) {
+    updateSubtitle(reduced.matches ? Infinity : nameTime);
+    const name = reduced.matches ? fullName : nameAt(nameTime);
+    if (typedName.textContent !== name) {
+      typedName.textContent = name;
+      heroReady = false;
+    }
+  }
+
+  const usable = shader && !gl.isContextLost();
+  if (usable) {
+    const ratio = Math.min(1, devicePixelRatio, 1380 / canvas.clientWidth, 800 / canvas.clientHeight);
+    const width = Math.round(canvas.clientWidth * ratio);
+    const height = Math.round(canvas.clientHeight * ratio);
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+      heroReady = false;
+    }
+    gl.viewport(0, 0, width, height);
+    if (!reduced.matches && progress > .008 && progress < .76 && !heroReady) heroReady = paintHero(ratio);
+  }
+
+  const blend = usable && heroReady && !reduced.matches ? Math.min(1, Math.max(0, (progress-.008)/.044)) : 0;
+  const fallback = usable && progress < .75 ? 1 : Math.max(0, 1-progress*1.8);
+  descent.style.setProperty('--hero-opacity', reduced.matches ? 1 : (1-blend)*fallback);
+  for (const group of heroContents) group.inert = !reduced.matches && (blend >= .99 || progress > .6);
+  if (!usable) {
+    if (typing) schedule();
+    return;
+  }
+
+  gl.uniform2f(shader.size, canvas.width, canvas.height);
+  gl.uniform1f(shader.progress, progress);
+  gl.uniform1f(shader.depth, depth);
+  orbitTime += animating ? Math.min(.05, (now-lastDraw)/1000) : 0;
+  lastDraw = now;
+  gl.uniform1f(shader.orbitTime, orbitTime);
+  gl.uniform1f(shader.overlay, blend);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  if (animating) schedule();
+}
+function schedule() {
+  if (!frame) frame = requestAnimationFrame(render);
+}
+addEventListener('scroll', schedule, { passive: true });
+addEventListener('resize', () => {
+  heroReady = false;
+  schedule();
+});
+document.addEventListener('visibilitychange', schedule);
+document.fonts.addEventListener('loadingdone', () => {
+  heroReady = false;
+  schedule();
+});
+reduced.addEventListener('change', schedule);
+schedule();

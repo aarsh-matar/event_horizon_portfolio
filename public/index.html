@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#08090c">
+<meta name="description" content="Aarsh, a computer science student in Delhi exploring AI, machine learning, finance, and competitive case solving.">
+<title>Aarsh Raj Singh | Event Horizon</title>
+<link rel="preload" href="/press-start-2p.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/libre-barcode-39-text.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/subtitle-chinese.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/subtitle-japanese.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<script src="/intro.js" defer></script>
+<script src="/visits.js" defer></script>
+<script src="/approach.js" type="module"></script>
+</head>
+<body>
+<div class="space" aria-hidden="true"><canvas id="horizon"></canvas></div>
+<section class="descent" id="top" aria-label="Introduction">
+  <div class="scene">
+    <div class="shade"></div>
+    <header class="wrap mast"><a class="brand barcode" href="#top" aria-label="XOXO, back to top">XOXO</a><nav aria-label="Main"><a href="#work">Work</a><a href="#flight-entry">Cockpit</a></nav></header>
+    <div class="wrap title">
+      <h1 aria-label="Aarsh Raj Singh"><span class="name-visual" aria-hidden="true"><span id="typed-name">Aarsh Raj Singh</span><span class="name-caret"></span></span></h1>
+      <p class="subtitle">
+        <span class="subtitle-english">Wanna-be polymath.<br>Computer science student in Delhi.</span>
+        <span class="subtitle-visual" aria-hidden="true"><span>Wanna-be polymath.</span><br><span>Computer science student in Delhi.</span></span>
+      </p>
+    </div>
+    <div class="progress" aria-hidden="true"></div>
+  </div>
+</section>
+<main id="work" tabindex="-1">
+  <div class="wrap threshold"><span>Inside the event horizon</span><a href="#top">Return to surface</a></div>
+  <section class="wrap about" aria-labelledby="about-title">
+    <h2 id="about-title">About me</h2>
+    <div><p class="statement">I’m Aarsh, a computer science student at SSCBS, class of 2029.</p><p>I’m exploring AI, machine learning, and finance. I do case competitions for fun and built a community for people who enjoy them as much as I do. I’m also curious about how ideas turn into businesses and how those businesses make money.</p></div>
+  </section>
+  <section class="wrap cases" aria-labelledby="cases-title">
+    <h2 id="cases-title">Case competitions</h2>
+    <ol>
+      <li><div><h3>CDPG Annual Conclave Case Competition</h3><p>IIM Bangalore</p></div><span class="placement">National rank 1</span></li>
+      <li><div><h3>Strategia</h3><p>SGGSCC</p></div><span class="placement">National rank 3</span></li>
+      <li><div><h3>Case competition finals</h3><p>Across multiple institutes</p></div><span class="placement">5× national finalist</span></li>
+    </ol>
+  </section>
+  <section class="wrap community" aria-labelledby="community-title">
+    <div><h2 id="community-title">CaseCompTards</h2><p>I built CaseCompTards, a community of 400+ members from different backgrounds who share an interest in competitive case solving.</p></div>
+    <div class="member-count" aria-hidden="true">400<span>+</span></div>
+  </section>
+  <section class="wrap experience" aria-labelledby="experience-title">
+    <h2 id="experience-title">Experience</h2><ul><li>Stealth startup</li><li>Stealth startup</li></ul>
+  </section>
+  <section id="cockpit" class="cockpit" aria-labelledby="cockpit-title">
+    <div class="approach-view">
+      <canvas id="game" aria-label="Asteroid field" aria-describedby="flight-controls" tabindex="-1"></canvas>
+      <div class="flight" hidden>
+        <h2 id="cockpit-title">Cockpit ready</h2>
+        <p>Clear the asteroid field in 15 seconds.</p>
+        <button class="button accent" id="launch" aria-describedby="flight-controls">Start flight</button>
+        <p id="flight-controls">Click or tap to fire. On a keyboard, aim with the arrow keys and fire with Space.</p>
+        <p id="flight-error" role="status"></p>
+      </div>
+      <div class="telemetry" hidden><span>Score <output id="score">0</output></span><span>Time <output id="time">15</output>s</span><span>Best <output id="best">0</output></span><button id="exit">Exit flight</button></div>
+      <div id="game-result" hidden><p id="result" role="status"></p><button id="retry" class="button accent">Fly again</button></div>
+    </div>
+    <div id="flight-entry"></div>
+  </section>
+</main>
+<footer class="wrap mast end"><span id="visits">Visitor count loading</span><a href="#top">Back to top</a></footer>
+</body>
+</html>
