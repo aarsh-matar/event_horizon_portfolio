@@ -93,38 +93,7 @@ main h3{font-weight:600}
   .cases .placement{grid-column:auto}
 }
 #top:focus{outline:none}
-.travel{
-  position:fixed;
-  inset:0;
-  z-index:20;
-  overflow:hidden;
-  isolation:isolate;
-  background:#050812;
-}
-.travel canvas{position:absolute;inset:0;width:100%;height:100%}
-.earth{
-  position:absolute;
-  top:50%;
-  left:50%;
-  width:min(58vmin,31rem);
-  aspect-ratio:1;
-  border-radius:50%;
-  background:#0e264a;
-  transform:translate(-50%,-50%);
-  box-shadow:0 0 1rem #9cccff70,0 0 4rem #397bffa0;
-}
-.earth img{width:100%;height:100%;display:block;border-radius:inherit}
-.travel-skip{
-  position:absolute;
-  right:max(1rem,env(safe-area-inset-right));
-  bottom:max(1rem,env(safe-area-inset-bottom));
-  background:#0a0e1cdd;
-  color:var(--ink);
-  padding:.65rem .9rem;
-  border:1px solid #7d94bf;
-  font:600 .875rem "Oxanium",monospace;
-}
-.travel[data-return] .earth,.travel[data-return] .travel-skip{display:none}
+.cursor-filters{position:absolute;pointer-events:none}
 .return-route{
   height:59svh;
   display:grid;
@@ -138,10 +107,9 @@ main h3{font-weight:600}
   background:radial-gradient(circle,#08090c 39%,#ffa45b92 40%,#a3553d51 43%,#723e5431 49%,transparent 68%);
 }
 @media(any-hover:hover) and (any-pointer:fine){
-  html{cursor:url("/cursor.png") 0 0,auto}
-  a,button{cursor:url("/cursor-active.png") 0 0,pointer}
+  html{cursor:url("/cursor.png") 16 16,auto}
+  a,button{cursor:url("/cursor.png") 16 16,pointer}
 }
 @media(prefers-reduced-motion:reduce){
   .return-route{display:none}
-  .travel{display:none!important}
 }

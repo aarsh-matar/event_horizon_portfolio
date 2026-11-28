@@ -74,6 +74,7 @@ function initialize() {
     uniform float depth;
     uniform float orbitTime;
     uniform float overlay;
+    uniform vec3 cursorLens;
     uniform sampler2D hero;
     uniform sampler2D lens;
     const float PI = 3.14159265;
@@ -206,7 +207,16 @@ function initialize() {
     void main() {
       vec2 uv = gl_FragCoord.xy/size;
       float aspect = size.x/size.y;
-      vec2 plane = (uv-.5)*vec2(aspect,1.);
+      vec2 proportions = vec2(aspect,1.);
+      vec2 plane = (uv-.5)*proportions;
+      if (cursorLens.z > 0.) {
+        vec2 focus = (cursorLens.xy-.5)*proportions;
+        vec2 offset = plane-focus;
+        float radius = length(offset)/cursorLens.z;
+        float falloff = max(0.,1.-radius*radius);
+        falloff *= falloff;
+        plane = focus + rotation(.78*falloff)*offset*(1.+1.16*falloff);
+      }
       float wide = smoothstep(.72,1.2,aspect);
       vec2 start = mix(vec2(.035,.205),vec2(aspect*.21,.035),wide);
       float plunge = smoothstep(.13,.88,progress);
@@ -276,7 +286,7 @@ function initialize() {
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, lensWidth, lensHeight, 0, gl.RGBA, gl.UNSIGNED_BYTE, buildLensTable());
   gl.uniform1i(gl.getUniformLocation(program, 'lens'), 1);
   gl.activeTexture(gl.TEXTURE0);
-  const names = ['size', 'progress', 'depth', 'orbitTime', 'overlay'];
+  const names = ['size', 'progress', 'depth', 'orbitTime', 'overlay', 'cursorLens'];
   return Object.fromEntries(names.map(name => [name, gl.getUniformLocation(program, name)]));
 }
 
@@ -380,6 +390,7 @@ let lastDraw = -Infinity;
 let orbitTime = 0;
 let nameTime = 0;
 let lastNameTick = null;
+let pointerLens = null;
 let subtitleFrame = scrambleFrames + resolveFrames;
 
 function pickGlyph(glyphs) {
@@ -412,9 +423,6 @@ function updateSubtitle(elapsed) {
 
 function render(now) {
   frame = 0;
-  const classes = document.documentElement.classList;
-  const launching = classes.contains('launching');
-  if (launching && !classes.contains('travel-reveal')) return;
   const bounds = descent.getBoundingClientRect();
   const travel = Math.max(1, bounds.height - scene.clientHeight);
   const inside = bounds.bottom <= scene.clientHeight;
@@ -424,7 +432,7 @@ function render(now) {
   document.body.classList.toggle('within', inside);
   descent.style.setProperty('--progress', progress);
 
-  const typing = animating && progress <= .008 && !launching;
+  const typing = animating && progress <= .008;
   if (typing && lastNameTick !== null) nameTime += Math.min(100, now - lastNameTick);
   lastNameTick = typing ? now : null;
   if (typing || reduced.matches) {
@@ -466,19 +474,41 @@ function render(now) {
   lastDraw = now;
   gl.uniform1f(shader.orbitTime, orbitTime);
   gl.uniform1f(shader.overlay, blend);
+  if (pointerLens && !reduced.matches) {
+    gl.uniform3f(shader.cursorLens, pointerLens.x / canvas.clientWidth,
+      1 - pointerLens.y / canvas.clientHeight, pointerLens.radius / canvas.clientHeight);
+  } else {
+    gl.uniform3f(shader.cursorLens, 0, 0, 0);
+  }
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   if (animating) schedule();
 }
 function schedule() {
   if (!frame) frame = requestAnimationFrame(render);
 }
-addEventListener('scroll', schedule, { passive: true });
+let lastScroll = scrollY;
+addEventListener('scroll', () => {
+  const y = scrollY;
+  const page = document.scrollingElement;
+  if (!reduced.matches && y > lastScroll && page.scrollHeight - page.clientHeight - y <= 2) {
+    if (location.hash) history.replaceState(history.state, '', location.pathname + location.search);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    descent.focus({ preventScroll: true });
+    lastScroll = 0;
+  } else {
+    lastScroll = y;
+  }
+  schedule();
+}, { passive: true });
 addEventListener('resize', () => {
   heroReady = false;
   schedule();
 });
 document.addEventListener('visibilitychange', schedule);
-document.addEventListener('travelchange', schedule);
+document.addEventListener('cursor-lens', event => {
+  pointerLens = event.detail;
+  schedule();
+});
 document.fonts.addEventListener('loadingdone', () => {
   heroReady = false;
   schedule();
