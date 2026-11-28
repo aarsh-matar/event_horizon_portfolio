@@ -210,13 +210,20 @@ function initialize() {
       float aspect = size.x/size.y;
       vec2 proportions = vec2(aspect,1.);
       vec2 plane = (uv-.5)*proportions;
+      float rimSheen = 0.;
       if (cursorLens.z > 0.) {
         vec2 focus = (cursorLens.xy-.5)*proportions;
         vec2 offset = plane-focus;
         float radius = length(offset)/cursorLens.z;
         float falloff = max(0.,1.-radius*radius);
         falloff *= falloff;
-        plane = focus + rotation(.78*falloff)*offset*(1.+1.16*falloff);
+        float rim = smoothstep(.13,.19,radius)*(1.-smoothstep(.25,.38,radius));
+        vec2 bent = rotation(.78*falloff)*offset*(1.+1.16*falloff);
+        // Sampling closer to the pointer enlarges the scene inside this band.
+        vec2 enlarged = rotation(.12)*offset*.70;
+        plane = focus + mix(bent,enlarged,rim);
+        float edge = (radius-.275)*44.;
+        rimSheen = exp(-edge*edge)*(.45+.55*max(0.,offset.y/max(length(offset),.0001)));
       }
       float wide = smoothstep(.72,1.2,aspect);
       vec2 start = mix(vec2(.051,.170),vec2(aspect*.245,-.005),wide);
@@ -258,6 +265,7 @@ function initialize() {
           color = mix(color,ink.rgb,ink.a*fade);
         }
       }
+      color += rimSheen*vec3(.040,.038,.033);
       gl_FragColor = vec4(color,1.);
     }`;
   const program = gl.createProgram();

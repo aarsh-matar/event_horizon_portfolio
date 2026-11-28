@@ -28,6 +28,7 @@
       'color-interpolation-filters': 'sRGB'
     });
     const neutral = svgElement('feFlood', { 'flood-color': '#808080', result: 'neutral' });
+    // The displacement texture includes the same magnifying ring as the backdrop shader.
     const lens = svgElement('feImage', {
       href: '/lens-map.png', width: radius * 2, height: radius * 2,
       preserveAspectRatio: 'none', result: 'lens'
