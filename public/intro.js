@@ -94,7 +94,7 @@ function initialize() {
     }
     mat2 rotation(float a) { return mat2(cos(a), sin(a), -sin(a), cos(a)); }
 
-    vec3 sky(vec2 p) {
+    vec3 sky(vec2 p, vec2 tangent, float lensStretch) {
       float nebula = dust(p*3.4+12.);
       vec3 color = vec3(.013,.014,.022) + pow(nebula,3.)*vec3(.11,.093,.103);
       for (int i=0;i<3;i++) {
@@ -103,16 +103,19 @@ function initialize() {
         vec2 cell = floor(q);
         float seed = hash(cell+layer*4.);
         vec2 offset = .18+.64*vec2(hash(cell+7.),hash(cell+31.));
-        float point = exp(-length(fract(q)-offset)*(19.+layer*8.));
-        color += mix(vec3(.61,.72,1.),vec3(1.,.8,.59),hash(cell+8.))
-               * point * step(.956,seed) * (.4+seed*.35);
+        vec2 spot = fract(q)-offset;
+        spot -= tangent * dot(spot,tangent) * lensStretch;
+        float point = exp(-length(spot)*(15.+layer*5.));
+        float twinkle = .83+.17*sin(orbitTime*(.63+seed)+hash(cell+11.)*6.283);
+        color += mix(vec3(.66,.79,1.),vec3(1.,.83,.62),hash(cell+8.))
+               * point * step(.948,seed) * (.48+seed*.65) * twinkle;
       }
       return color;
     }
 
     vec3 diskColor(float radius, float azimuth, float light, float timeDelay) {
       // Inner material orbits faster. Periodic coordinates keep the flow seamless.
-      float speed = .23 + .45*exp(-radius*3.5);
+      float speed = .31 + .52*exp(-radius*3.5);
       float orbit = azimuth + (orbitTime-timeDelay)*speed;
       vec2 flow = vec2(cos(orbit),sin(orbit));
       float folds = dust(flow*3.2 + vec2(radius*16.,radius*11.));
@@ -148,13 +151,16 @@ function initialize() {
 
     vec3 exterior(vec2 plane, vec2 center, float zoom) {
       vec2 p = (plane-center)/zoom;
-      vec2 q = rotation(-.24)*p;
+      vec2 q = rotation(-.24+.053*sin(orbitTime*.61))*p;
       float r = length(q);
       vec2 direction = q/max(r,.0001);
       float impact = r*(criticalImpact/horizon);
-      vec2 bend = p*(1.+.047/(dot(p,p)+.034));
+      float lensEdge = exp(-abs(r-horizon)*13.);
+      vec2 tangent = vec2(-p.y,p.x)/max(r,.0001);
+      vec2 bend = p*(1.+.065/(dot(p,p)+.031));
+      bend = rotation(lensEdge*(.25+.09*sin(orbitTime*.71+r*20.)))*bend;
       float shadow = smoothstep(horizon-.002,horizon+.002,r);
-      vec3 space = sky(bend+vec2(.38,-.21))*.85;
+      vec3 space = sky(bend+center/zoom+vec2(.38,-.21),tangent,.76*lensEdge)*1.08;
       float scatter = exp(-abs(q.x+.24)*2.1-abs(q.y)*4.);
       space += vec3(.077,.039,.019)*scatter;
       vec3 color = mix(vec3(.006,.004,.004),space,shadow);
@@ -191,7 +197,7 @@ function initialize() {
         float f = float(i)/5.;
         float separation = force*(.02+.35*f*f);
         vec2 stretched = (p-direction*separation*r) * (1.1-.25*force);
-        color += max(sky(stretched+vec2(depth*.34,-.41))-.033,vec3(0.))
+        color += max(sky(stretched+vec2(depth*.34,-.41),vec2(0.),0.)-.033,vec3(0.))
                * (.12+.08*force);
       }
       return color;
@@ -204,7 +210,8 @@ function initialize() {
       float wide = smoothstep(.72,1.2,aspect);
       vec2 start = mix(vec2(.035,.205),vec2(aspect*.21,.035),wide);
       float plunge = smoothstep(.13,.88,progress);
-      vec2 center = mix(start,vec2(0.),smoothstep(0.,.55,progress));
+      vec2 drift = vec2(.045*sin(orbitTime*.47),.031*sin(orbitTime*.57));
+      vec2 center = mix(start+drift,vec2(0.),smoothstep(0.,.55,progress));
       float initialZoom = mix(.78,1.26,wide);
       float push = initialZoom + 4.4*pow(plunge,2.4);
       float edge = max(abs(uv.x-.5),abs(uv.y-.5))*2.;
@@ -405,6 +412,9 @@ function updateSubtitle(elapsed) {
 
 function render(now) {
   frame = 0;
+  const classes = document.documentElement.classList;
+  const launching = classes.contains('launching');
+  if (launching && !classes.contains('travel-reveal')) return;
   const bounds = descent.getBoundingClientRect();
   const travel = Math.max(1, bounds.height - scene.clientHeight);
   const inside = bounds.bottom <= scene.clientHeight;
@@ -414,7 +424,7 @@ function render(now) {
   document.body.classList.toggle('within', inside);
   descent.style.setProperty('--progress', progress);
 
-  const typing = animating && progress <= .008;
+  const typing = animating && progress <= .008 && !launching;
   if (typing && lastNameTick !== null) nameTime += Math.min(100, now - lastNameTick);
   lastNameTick = typing ? now : null;
   if (typing || reduced.matches) {
@@ -468,6 +478,7 @@ addEventListener('resize', () => {
   schedule();
 });
 document.addEventListener('visibilitychange', schedule);
+document.addEventListener('travelchange', schedule);
 document.fonts.addEventListener('loadingdone', () => {
   heroReady = false;
   schedule();
