@@ -219,7 +219,7 @@ function initialize() {
         plane = focus + rotation(.78*falloff)*offset*(1.+1.16*falloff);
       }
       float wide = smoothstep(.72,1.2,aspect);
-      vec2 start = mix(vec2(.035,.205),vec2(aspect*.21,.035),wide);
+      vec2 start = mix(vec2(.051,.170),vec2(aspect*.245,-.005),wide);
       float plunge = smoothstep(.13,.88,progress);
       // The object travels at constant world speed; the camera gradually matches it.
       float pathDistance = orbitTime*.033;

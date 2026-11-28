@@ -44,7 +44,7 @@ main section{width:min(100% - 14rem,70rem)}
 
 .scene > .wrap{opacity:var(--hero-opacity,1)}
 .shade{opacity:calc(1 - var(--progress,0)*.65)}
-.space{background:#0d0908 radial-gradient(ellipse at 71% 46%,#090605 0 14%,#bc782a 15.5%,#493017 20%,#100a08 34%)}
+.space{background:#0d0908 radial-gradient(ellipse at 74.5% 50.5%,#090605 0 14%,#bc782a 15.5%,#493017 20%,#100a08 34%)}
 .within .space{background:radial-gradient(ellipse at center,#08090e 15%,#191019 78%,#32201e)}
 
 .title{container-type:inline-size;align-self:center}
@@ -105,6 +105,9 @@ main h3{font-weight:600}
   aspect-ratio:1;
   border-radius:50%;
   background:radial-gradient(circle,#08090c 39%,#ffa45b92 40%,#a3553d51 43%,#723e5431 49%,transparent 68%);
+}
+@media(max-width:680px){
+  .space{background-position:center;background-image:radial-gradient(ellipse at 60% 33%,#090605 0 14%,#bc782a 15.5%,#493017 20%,#100a08 34%)}
 }
 @media(any-hover:hover) and (any-pointer:fine){
   html{cursor:url("/cursor.png") 16 16,auto}
