@@ -421,18 +421,66 @@ function updateSubtitle(elapsed) {
   heroReady = false;
 }
 
+const returnDuration = 1150;
+let returnTrip = null;
+
+function easeReturn(from, to, progress) {
+  const t = Math.max(0, Math.min(1, (progress-from)/(to-from)));
+  return t*t*(3-2*t);
+}
+
+function returnToSurface() {
+  if (location.hash) history.replaceState(history.state, '', location.pathname + location.search);
+  window.scrollTo({ top: 0, behavior: 'instant' });
+  descent.focus({ preventScroll: true });
+  lastScroll = 0;
+}
+
+function updateReturn(now, usable) {
+  if (!returnTrip) return null;
+  const root = document.documentElement;
+  if (returnTrip.lastFrame !== null) {
+    // A dropped frame should not skip over either side of the handoff.
+    returnTrip.elapsed += Math.min(70, now-returnTrip.lastFrame);
+  }
+  returnTrip.lastFrame = now;
+  const t = reduced.matches ? 1 : Math.min(1, returnTrip.elapsed/returnDuration);
+  root.classList.toggle('returning-fallback', !usable);
+  root.style.setProperty('--return-interior', 1-easeReturn(0, .32, t));
+  root.style.setProperty('--return-hero', easeReturn(.64, 1, t));
+  root.style.setProperty('--return-cover', easeReturn(.04, .41, t)*(1-easeReturn(.62, 1, t)));
+
+  if (t >= .50 && !returnTrip.arrived) {
+    returnTrip.arrived = true;
+    returnToSurface();
+  }
+  if (t >= 1) {
+    returnTrip = null;
+    root.classList.remove('returning', 'returning-fallback');
+    for (const property of ['--return-interior', '--return-hero', '--return-cover']) {
+      root.style.removeProperty(property);
+    }
+    return null;
+  }
+
+  const flight = easeReturn(.09, .93, t);
+  return { progress: 1-flight, depth: returnTrip.depth*(1-flight) };
+}
+
 function render(now) {
   frame = 0;
+  const usable = shader && !gl.isContextLost();
+  const returning = updateReturn(now, usable);
   const bounds = descent.getBoundingClientRect();
   const travel = Math.max(1, bounds.height - scene.clientHeight);
   const inside = bounds.bottom <= scene.clientHeight;
   const progress = reduced.matches ? Number(inside) : Math.min(1, Math.max(0, -bounds.top / travel));
   const depth = reduced.matches ? 0 : Math.max(0, scene.clientHeight - bounds.bottom) / scene.clientHeight;
-  const animating = !reduced.matches && progress < .83 && !document.hidden;
+  const animating = !reduced.matches && (returning || progress < .83) && !document.hidden;
   document.body.classList.toggle('within', inside);
   descent.style.setProperty('--progress', progress);
 
-  const typing = animating && progress <= .008;
+  const typing = animating && !returning && progress <= .008;
   if (typing && lastNameTick !== null) nameTime += Math.min(100, now - lastNameTick);
   lastNameTick = typing ? now : null;
   if (typing || reduced.matches) {
@@ -444,9 +492,10 @@ function render(now) {
     }
   }
 
-  const usable = shader && !gl.isContextLost();
   if (usable) {
-    const ratio = Math.min(1, devicePixelRatio, 1380 / canvas.clientWidth, 800 / canvas.clientHeight);
+    const maxWidth = returning ? 960 : 1380;
+    const maxHeight = returning ? 580 : 800;
+    const ratio = Math.min(1, devicePixelRatio, maxWidth / canvas.clientWidth, maxHeight / canvas.clientHeight);
     const width = Math.round(canvas.clientWidth * ratio);
     const height = Math.round(canvas.clientHeight * ratio);
     if (canvas.width !== width || canvas.height !== height) {
@@ -458,18 +507,18 @@ function render(now) {
     if (!reduced.matches && progress > .008 && progress < .76 && !heroReady) heroReady = paintHero(ratio);
   }
 
-  const blend = usable && heroReady && !reduced.matches ? Math.min(1, Math.max(0, (progress-.008)/.044)) : 0;
+  const blend = usable && heroReady && !returning && !reduced.matches ? Math.min(1, Math.max(0, (progress-.008)/.044)) : 0;
   const fallback = usable && progress < .75 ? 1 : Math.max(0, 1-progress*1.8);
   descent.style.setProperty('--hero-opacity', reduced.matches ? 1 : (1-blend)*fallback);
-  for (const group of heroContents) group.inert = !reduced.matches && (blend >= .99 || progress > .6);
+  for (const group of heroContents) group.inert = !reduced.matches && (Boolean(returning) || blend >= .99 || progress > .6);
   if (!usable) {
-    if (typing) schedule();
+    if (typing || returning) schedule();
     return;
   }
 
   gl.uniform2f(shader.size, canvas.width, canvas.height);
-  gl.uniform1f(shader.progress, progress);
-  gl.uniform1f(shader.depth, depth);
+  gl.uniform1f(shader.progress, returning?.progress ?? progress);
+  gl.uniform1f(shader.depth, returning?.depth ?? depth);
   orbitTime += animating ? Math.min(.05, (now-lastDraw)/1000) : 0;
   lastDraw = now;
   gl.uniform1f(shader.orbitTime, orbitTime);
@@ -490,16 +539,20 @@ let lastScroll = scrollY;
 addEventListener('scroll', () => {
   const y = scrollY;
   const page = document.scrollingElement;
-  if (!reduced.matches && y > lastScroll && page.scrollHeight - page.clientHeight - y <= 2) {
-    if (location.hash) history.replaceState(history.state, '', location.pathname + location.search);
-    window.scrollTo({ top: 0, behavior: 'instant' });
-    descent.focus({ preventScroll: true });
-    lastScroll = 0;
-  } else {
-    lastScroll = y;
+  if (!returnTrip && !reduced.matches && y > lastScroll && page.scrollHeight - page.clientHeight - y <= 2) {
+    const height = scene.clientHeight;
+    const bottom = descent.getBoundingClientRect().bottom;
+    returnTrip = { elapsed: 0, lastFrame: null, depth: Math.max(0, height-bottom)/height, arrived: false };
+    document.documentElement.classList.add('returning');
   }
+  lastScroll = y;
   schedule();
 }, { passive: true });
+function holdReturnPosition(event) {
+  if (returnTrip && event.cancelable) event.preventDefault();
+}
+addEventListener('wheel', holdReturnPosition, { passive: false });
+addEventListener('touchmove', holdReturnPosition, { passive: false });
 addEventListener('resize', () => {
   heroReady = false;
   schedule();

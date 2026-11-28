@@ -113,3 +113,15 @@ main h3{font-weight:600}
 @media(prefers-reduced-motion:reduce){
   .return-route{display:none}
 }
+
+.returning main,.returning .end,.returning .return-route{opacity:var(--return-interior,1)}
+.returning .scene > .wrap,.returning .progress,.returning .shade{opacity:var(--return-hero,0)}
+.returning-fallback::after{
+  content:"";
+  position:fixed;
+  inset:0;
+  z-index:10;
+  background:#08090c;
+  opacity:var(--return-cover,0);
+  pointer-events:none;
+}
