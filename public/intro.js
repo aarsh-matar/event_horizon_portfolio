@@ -80,6 +80,7 @@ function initialize() {
     const float PI = 3.14159265;
     const float criticalImpact = 2.59807621;
     const float horizon = .173;
+    const vec2 heading = vec2(-.94,.342);
 
     float hash(vec2 p) {
       return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -95,12 +96,12 @@ function initialize() {
     }
     mat2 rotation(float a) { return mat2(cos(a), sin(a), -sin(a), cos(a)); }
 
-    vec3 sky(vec2 p, vec2 tangent, float lensStretch) {
-      float nebula = dust(p*3.4+12.);
+    vec3 sky(vec2 p, vec2 tangent, float lensStretch, vec2 tracking) {
+      float nebula = dust((p+tracking*.48)*3.4+12.);
       vec3 color = vec3(.013,.014,.022) + pow(nebula,3.)*vec3(.11,.093,.103);
       for (int i=0;i<3;i++) {
         float layer = float(i);
-        vec2 q = p*(29.+layer*43.)+layer*8.2;
+        vec2 q = (p+tracking*(.73+layer*.16))*(29.+layer*43.)+layer*8.2;
         vec2 cell = floor(q);
         float seed = hash(cell+layer*4.);
         vec2 offset = .18+.64*vec2(hash(cell+7.),hash(cell+31.));
@@ -150,18 +151,18 @@ function initialize() {
       return diskColor(radius*.062,orbit,heat,imageOrder*1.45);
     }
 
-    vec3 exterior(vec2 plane, vec2 center, float zoom) {
+    vec3 exterior(vec2 plane, vec2 center, float zoom, vec2 tracking) {
       vec2 p = (plane-center)/zoom;
-      vec2 q = rotation(-.24+.053*sin(orbitTime*.61))*p;
+      vec2 q = rotation(-.24)*p;
       float r = length(q);
       vec2 direction = q/max(r,.0001);
       float impact = r*(criticalImpact/horizon);
       float lensEdge = exp(-abs(r-horizon)*13.);
       vec2 tangent = vec2(-p.y,p.x)/max(r,.0001);
       vec2 bend = p*(1.+.065/(dot(p,p)+.031));
-      bend = rotation(lensEdge*(.25+.09*sin(orbitTime*.71+r*20.)))*bend;
+      bend = rotation(lensEdge*.25)*bend;
       float shadow = smoothstep(horizon-.002,horizon+.002,r);
-      vec3 space = sky(bend+center/zoom+vec2(.38,-.21),tangent,.76*lensEdge)*1.08;
+      vec3 space = sky(bend+center/zoom+vec2(.38,-.21),tangent,.76*lensEdge,tracking)*1.08;
       float scatter = exp(-abs(q.x+.24)*2.1-abs(q.y)*4.);
       space += vec3(.077,.039,.019)*scatter;
       vec3 color = mix(vec3(.006,.004,.004),space,shadow);
@@ -198,7 +199,7 @@ function initialize() {
         float f = float(i)/5.;
         float separation = force*(.02+.35*f*f);
         vec2 stretched = (p-direction*separation*r) * (1.1-.25*force);
-        color += max(sky(stretched+vec2(depth*.34,-.41),vec2(0.),0.)-.033,vec3(0.))
+        color += max(sky(stretched+vec2(depth*.34,-.41),vec2(0.),0.,vec2(0.))-.033,vec3(0.))
                * (.12+.08*force);
       }
       return color;
@@ -220,8 +221,13 @@ function initialize() {
       float wide = smoothstep(.72,1.2,aspect);
       vec2 start = mix(vec2(.035,.205),vec2(aspect*.21,.035),wide);
       float plunge = smoothstep(.13,.88,progress);
-      vec2 drift = vec2(.045*sin(orbitTime*.47),.031*sin(orbitTime*.57));
-      vec2 center = mix(start+drift,vec2(0.),smoothstep(0.,.55,progress));
+      // The object travels at constant world speed; the camera gradually matches it.
+      float pathDistance = orbitTime*.033;
+      float maxLead = mix(.080,.235,wide);
+      float lead = maxLead*(1.-exp(-pathDistance/maxLead));
+      vec2 tracking = heading*(pathDistance-lead);
+      vec2 entrance = start+heading*lead;
+      vec2 center = mix(entrance,vec2(0.),smoothstep(0.,.55,progress));
       float initialZoom = mix(.78,1.26,wide);
       float push = initialZoom + 4.4*pow(plunge,2.4);
       float edge = max(abs(uv.x-.5),abs(uv.y-.5))*2.;
@@ -231,7 +237,7 @@ function initialize() {
       vec2 opticallyWarped = twisted/(1.+warp*(1.7*edge*edge+.65*radial));
       float dive = smoothstep(.45,.83,progress);
       vec3 color = vec3(0.);
-      if (dive < 1.) color += exterior(opticallyWarped,center,push)*(1.-dive);
+      if (dive < 1.) color += exterior(opticallyWarped,center,push,tracking)*(1.-dive);
       if (dive > 0.) color += passage(plane,1.-smoothstep(.83,1.,progress))*dive;
       color += vec3(.22,.072,.024)*edge*edge*warp*(1.-dive);
       color = 1.-exp(-color*1.47);
@@ -243,7 +249,7 @@ function initialize() {
         float distance = length(toward);
         float angle = pull*(.14+.66*exp(-distance*3.));
         float sourceRadius = pow(distance+.00001,1.-.43*pull)*exp(1.14*pull);
-        vec2 source = mix(center,start,pull*.72)
+        vec2 source = mix(center,entrance,pull*.72)
                     + rotation(-angle)*(toward/max(distance,.00001))*sourceRadius;
         vec2 sampleUV = source/vec2(aspect,1.)+.5;
         if (all(greaterThanEqual(sampleUV,vec2(0.))) && all(lessThanEqual(sampleUV,vec2(1.)))) {
