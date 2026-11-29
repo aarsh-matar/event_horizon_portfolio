@@ -4,20 +4,12 @@ const interestContext = interestCanvas.getContext('2d');
 const descent = document.querySelector('.descent');
 const scene = document.querySelector('.scene');
 const heroContents = [...scene.querySelectorAll(':scope > .wrap')];
-const typedName = document.querySelector('#typed-name');
-const fullName = typedName.textContent;
-const nickname = 'MatarKulcha';
 const subtitle = document.querySelector('.subtitle-visual');
 const subtitleLines = [...subtitle.children].filter(element => element.tagName === 'SPAN');
 const englishSubtitle = subtitleLines.map(line => line.textContent);
-const subtitleScripts = [
-  { language: 'zh-Hans', glyphs: ['立志成为博学家。', '在德里学习计算机科学。'] },
-  { language: 'ja', glyphs: ['博学多才を目指して。', 'デリーで情報科学を専攻。'] },
-  { language: 'en', glyphs: ['01000001 01010011 01010000', '01000011 01010011 01000100'] }
-];
 const scrambleDuration = 1500;
-const scrambleFrames = 12;
-const resolveFrames = 4;
+const subtitleFrames = 16;
+const scrambleGlyphs = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ!?*#';
 const heroImage = document.createElement('canvas');
 const painter = heroImage.getContext('2d');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -377,60 +369,23 @@ canvas.addEventListener('webglcontextrestored', () => {
   schedule();
 });
 
-const typingPhases = [
-  { text: fullName, hold: 2300, erase: true, step: 58 },
-  { text: nickname, hold: 1550, erase: false, step: 110 },
-  { text: nickname, hold: 0, erase: true, step: 68 },
-  { text: fullName, hold: 0, erase: false, step: 98 }
-];
-const typingDuration = typingPhases.reduce((sum, phase) => sum + phase.hold + phase.text.length * phase.step, 0);
-
-function nameAt(elapsed) {
-  let time = elapsed % typingDuration;
-  for (const { text, hold, erase, step } of typingPhases) {
-    const span = hold + text.length * step;
-    if (time >= span) {
-      time -= span;
-      continue;
-    }
-    const changes = Math.floor(Math.max(0, time - (erase ? hold : 0)) / step);
-    return text.slice(0, erase ? text.length - changes : changes);
-  }
-  return fullName;
-}
-
 let frame = 0;
 let lastDraw = -Infinity;
 let orbitTime = 0;
-let nameTime = 0;
-let lastNameTick = null;
+let subtitleTime = 0;
+let lastSubtitleTick = null;
 let pointerLens = null;
-let subtitleFrame = scrambleFrames + resolveFrames;
-
-function pickGlyph(glyphs) {
-  return glyphs[Math.floor(Math.random() * glyphs.length)];
-}
+let subtitleFrame = -1;
 
 function updateSubtitle(elapsed) {
-  const end = scrambleFrames + resolveFrames;
-  const index = Math.min(end, Math.floor(elapsed / scrambleDuration * end));
+  const index = Math.min(subtitleFrames, Math.floor(elapsed / scrambleDuration * subtitleFrames));
   if (index === subtitleFrame) return;
   subtitleFrame = index;
-
-  const script = index < scrambleFrames ? subtitleScripts[index % subtitleScripts.length] : null;
-  subtitle.lang = script?.language ?? 'en';
-  subtitle.classList.toggle('subtitle-binary', script === subtitleScripts[2]);
   subtitleLines.forEach((element, line) => {
-    if (script) {
-      const glyphs = script.glyphs[line];
-      const pool = glyphs.replace(/[\s。]/g, '');
-      element.textContent = glyphs.replace(/[^\s。]/g, () => pickGlyph(pool));
-      return;
-    }
     const text = englishSubtitle[line];
-    const resolved = Math.ceil(text.length * (index - scrambleFrames) / resolveFrames);
-    element.textContent = text.slice(0, resolved)
-      + text.slice(resolved).replace(/[^\s.]/g, () => pickGlyph('01#*'));
+    const resolved = Math.round(text.length * index / subtitleFrames);
+    element.textContent = text.slice(0,resolved)
+      + text.slice(resolved).replace(/[^\s.]/g, () => scrambleGlyphs[Math.floor(Math.random()*scrambleGlyphs.length)]);
   });
   heroReady = false;
 }
@@ -452,9 +407,15 @@ function openingCenter(width, height) {
   };
 }
 
-const signaturePhrases = ['Cha-ching', 'The Weekend', 'I love AI', 'building cool shit', 'finance larp'];
+const signaturePhrases = [
+  'Cha-ching', 'The Weekend', 'I love AI', 'building cool shit', 'finance larp',
+  'huss huss huss', 'larp god', 'Matarkulcha'
+];
+const binaryPhrases = ['01000001 01001001', '01101100 01100001', '01001101 01001100'];
+const japanesePhrases = ['好奇心', '人工知能', '探究', '未来', 'ものづくり'];
+const firstPhrases = [...signaturePhrases, ...binaryPhrases, ...japanesePhrases];
 const interests = [
-  ...signaturePhrases, 'AI / ML', 'FINANCE', 'CASE COMPETITIONS', 'MARKETS',
+  ...firstPhrases, 'AI / ML', 'FINANCE', 'CASE COMPETITIONS', 'MARKETS',
   'STRATEGY', 'COMPUTER SCIENCE', 'MACHINE LEARNING', 'CASECOMPTARDS', 'ALGORITHMS'
 ];
 const headingElement = document.querySelector('.title h1');
@@ -462,7 +423,7 @@ const mast = document.querySelector('.scene .mast');
 const lanes = [.23, .71, .41, .86, .54];
 let laneIndex = 0;
 let signal = null;
-let wordsLeft = [...signaturePhrases];
+let wordsLeft = [...firstPhrases];
 let nextSignal = .65;
 let interestsUnlocked = false;
 
@@ -552,7 +513,7 @@ function drawInterests(time, home, visible, scrollProgress) {
   const ceiling = headingElement.getBoundingClientRect().top-top-fontSize;
   const upper = Math.min(ceiling-fontSize, Math.max(height*.12, mast.getBoundingClientRect().bottom-top+fontSize));
   const startY = upper + (ceiling-upper)*signal.lane;
-  ctx.font = '600 ' + fontSize + 'px Oxanium, monospace';
+  ctx.font = '600 ' + fontSize + 'px Oxanium, "Interest Japanese", monospace';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   const letters = Array.from(signal.word, glyph => ({ glyph, width: ctx.measureText(glyph).width }));
@@ -645,17 +606,10 @@ function render(now) {
   document.body.classList.toggle('within', inside);
   descent.style.setProperty('--progress', progress);
 
-  const typing = animating && !returning && progress <= .008;
-  if (typing && lastNameTick !== null) nameTime += Math.min(100, now - lastNameTick);
-  lastNameTick = typing ? now : null;
-  if (typing || reduced.matches) {
-    updateSubtitle(reduced.matches ? Infinity : nameTime);
-    const name = reduced.matches ? fullName : nameAt(nameTime);
-    if (typedName.textContent !== name) {
-      typedName.textContent = name;
-      heroReady = false;
-    }
-  }
+  const scrambling = animating && !returning && progress <= .008 && subtitleFrame < subtitleFrames;
+  if (scrambling && lastSubtitleTick !== null) subtitleTime += Math.min(100,now-lastSubtitleTick);
+  lastSubtitleTick = scrambling ? now : null;
+  if (scrambling || reduced.matches) updateSubtitle(reduced.matches ? Infinity : subtitleTime);
 
   if (usable) {
     const maxWidth = returning ? 960 : 1380;
@@ -684,7 +638,7 @@ function render(now) {
   const showInterests = interestsUnlocked && !returning && !reduced.matches && progress < .20;
   drawInterests(orbitTime,home,showInterests,progress);
   if (!usable) {
-    if (typing || returning || showInterests) schedule();
+    if (scrambling || returning || showInterests) schedule();
     return;
   }
 
@@ -711,7 +665,10 @@ addEventListener('scroll', () => {
   const y = scrollY;
   const page = document.scrollingElement;
   const reachedEnd = y > lastScroll && page.scrollHeight - page.clientHeight - y <= 2;
-  if (reachedEnd) interestsUnlocked = true;
+  if (reachedEnd && !interestsUnlocked) {
+    interestsUnlocked = true;
+    document.fonts.load('400 14px "Interest Japanese"', japanesePhrases.join('')).catch(() => {});
+  }
   if (!returnTrip && !reduced.matches && reachedEnd) {
     const height = scene.clientHeight;
     const bottom = descent.getBoundingClientRect().bottom;
