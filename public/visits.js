@@ -25,7 +25,7 @@ function browserId() {
     } : {});
     if (!response.ok) throw new Error();
     const { total } = await response.json();
-    counter.textContent = new Intl.NumberFormat().format(total) + (total === 1 ? ' unique browser' : ' unique browsers');
+    counter.textContent = new Intl.NumberFormat().format(total) + (total === 1 ? ' visitor' : ' visitors');
   } catch {
     counter.textContent = 'Visitor count unavailable';
   }
