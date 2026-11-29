@@ -437,8 +437,8 @@ function launchSignal(time) {
 
 function traceCurve(points, samples) {
   const [a, b, c, d] = points;
-  for (let i = samples.length ? 1 : 0; i <= 24; i++) {
-    const t = i/24;
+  for (let i = samples.length ? 1 : 0; i <= 64; i++) {
+    const t = i/64;
     const u = 1-t;
     const x = u*u*u*a.x + 3*u*u*t*b.x + 3*u*t*t*c.x + t*t*t*d.x;
     const y = u*u*u*a.y + 3*u*u*t*b.y + 3*u*t*t*c.y + t*t*t*d.y;
@@ -450,18 +450,12 @@ function traceCurve(points, samples) {
 
 function signalPath(home, start, ceiling) {
   const radius = home.horizon;
-  const shoulder = { x: Math.max(home.x*.46, home.x-2.24*radius), y: Math.min(ceiling,home.y-.46*radius) };
-  const crest = Math.min(ceiling-.15*radius,home.y-.96*radius);
-  const inward = { x: home.x-.22*radius, y: Math.min(ceiling,home.y-.68*radius) };
+  const inward = { x: home.x-.22*radius, y: Math.min(ceiling,home.y-.55*radius) };
+  const span = inward.x-start.x;
   const points = [];
   traceCurve([start,
-    { x: start.x+(shoulder.x-start.x)*.41, y: start.y },
-    { x: shoulder.x-.33*radius, y: Math.min(ceiling,shoulder.y+.17*radius) },
-    shoulder
-  ], points);
-  traceCurve([shoulder,
-    { x: shoulder.x+.44*radius, y: shoulder.y-.23*radius },
-    { x: home.x-1.04*radius, y: crest },
+    { x: start.x+span*.45, y: start.y },
+    { x: start.x+span*.81, y: inward.y },
     inward
   ], points);
   return points;
@@ -475,7 +469,11 @@ function pointOnSignalPath(path, distance) {
   const t = (distance-before.distance)/(after.distance-before.distance);
   const dx = after.x-before.x;
   const dy = after.y-before.y;
-  return { x: before.x+dx*t, y: before.y+dy*t, angle: Math.atan2(dy,dx) };
+  const earlier = path[Math.max(0,index-2)];
+  const later = path[Math.min(path.length-1,index+1)];
+  const tangentX = (after.x-earlier.x)*(1-t)+(later.x-before.x)*t;
+  const tangentY = (after.y-earlier.y)*(1-t)+(later.y-before.y)*t;
+  return { x: before.x+dx*t, y: before.y+dy*t, angle: Math.atan2(tangentY,tangentX) };
 }
 
 function drawInterests(time, home, visible, scrollProgress) {
@@ -520,8 +518,9 @@ function drawInterests(time, home, visible, scrollProgress) {
   const textWidth = letters.reduce((length, letter) => length+letter.width, 0);
   const path = signalPath(home, { x: -textWidth*.66-8, y: startY }, ceiling);
   const pathLength = path.at(-1).distance;
-  const travel = .60*age+.40*age*age;
-  const head = pathLength*travel;
+  // Each letter follows the same accelerating curve with a fixed delay.
+  const wordLag = textWidth/pathLength;
+  const head = age*(1+wordLag);
   const fade = smoothstep(.02,.13,age)*(1-smoothstep(.91,1,age))*(1-smoothstep(.02,.20,scrollProgress));
 
   ctx.save();
@@ -533,14 +532,15 @@ function drawInterests(time, home, visible, scrollProgress) {
   ctx.lineJoin = 'round';
   ctx.lineWidth = 1.5;
   ctx.shadowColor = '#e9973baa';
-  let offset = -textWidth/2;
-  const stretch = smoothstep(.51,.89,travel);
+  let offset = -textWidth;
   for (const { glyph, width: advance } of letters) {
-    const position = pointOnSignalPath(path, head+(offset+advance/2)*(1+1.35*stretch));
+    const progress = head+(offset+advance/2)/pathLength;
+    const travel = .55*progress+.45*progress*progress;
+    const stretch = smoothstep(.48,.93,travel);
+    const position = progress > 0 && progress < 1 ? pointOnSignalPath(path, pathLength*travel) : null;
     offset += advance;
     if (!position || glyph === ' ') continue;
-    const radial = Math.hypot(position.x-home.x,position.y-home.y);
-    const absorbed = smoothstep(home.horizon*.80,home.horizon*1.12,radial);
+    const absorbed = 1-smoothstep(.84,1,travel);
     if (absorbed <= .01) continue;
     ctx.save();
     ctx.translate(position.x,position.y);
