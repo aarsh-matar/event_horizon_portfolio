@@ -3,10 +3,12 @@
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const radius = 86;
   const strength = 92;
+  const measurePreview = new URLSearchParams(location.search).get('measure') === '1';
   const targets = [...document.querySelectorAll([
     '.mast a', '.title h1', '.subtitle-visual', '.threshold > *',
     'main h2', 'main h3', 'main p', '.cases .placement',
-    '.member-count', '.experience li', '#visits'
+    '.member-count', '.experience li', '#visits',
+    ...(measurePreview ? ['.contact a'] : [])
   ].join(','))];
   const active = new Map();
 
@@ -23,6 +25,7 @@
   document.body.append(filters);
   const handles = targets.map((target, index) => {
     const id = 'cursor-field-' + index;
+    const contactLink = target.matches('.contact a');
     const filter = svgElement('filter', {
       id, filterUnits: 'userSpaceOnUse', primitiveUnits: 'userSpaceOnUse',
       'color-interpolation-filters': 'sRGB'
@@ -36,12 +39,12 @@
     filter.append(neutral, lens,
       svgElement('feComposite', { in: 'lens', in2: 'neutral', operator: 'over', result: 'field' }),
       svgElement('feDisplacementMap', {
-        in: 'SourceGraphic', in2: 'field', scale: strength,
+        in: 'SourceGraphic', in2: 'field', scale: contactLink ? 30 : strength,
         xChannelSelector: 'R', yChannelSelector: 'G'
       })
     );
     defs.append(filter);
-    return { target, id, filter, lens };
+    return { target, id, filter, lens, contactLink };
   });
 
   let point = null;
@@ -55,7 +58,8 @@
       const rect = handle.target.getBoundingClientRect();
       const dx = Math.max(rect.left - point.x, 0, point.x - rect.right);
       const dy = Math.max(rect.top - point.y, 0, point.y - rect.bottom);
-      return rect.width && rect.height && Math.hypot(dx, dy) < radius ? [{ handle, rect }] : [];
+      const inRange = handle.contactLink ? dx === 0 && dy === 0 : Math.hypot(dx, dy) < radius;
+      return rect.width && rect.height && inRange ? [{ handle, rect }] : [];
     }) : [];
     const affected = new Set(close.map(({ handle }) => handle.target));
     for (const [target, previousFilter] of active) {

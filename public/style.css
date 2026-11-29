@@ -139,6 +139,56 @@ main h3{font-weight:600}
 #copy-email:hover{border-color:var(--accent);color:var(--accent)}
 #copy-email-status{flex-basis:100%;font-size:.875rem;color:var(--muted)}
 
+.contact a{display:inline-block;max-inline-size:100%}
+.contact a::after{
+  content:"";
+  display:inline-block;
+  inline-size:.75em;
+  block-size:.75em;
+  margin-inline-start:.4em;
+  background:var(--accent);
+  mask:url("/arrow-up-right.svg") center/contain no-repeat;
+}
+.contact a:hover{color:var(--accent)}
+@media(max-width:360px){
+  .contact dl div:has(.contact-email){grid-template-columns:1fr;gap:.25rem}
+}
+
+.hover-measure{
+  position:fixed;
+  inset:0;
+  z-index:9;
+  pointer-events:none;
+  color:var(--accent);
+}
+.returning .hover-measure{display:none}
+.hover-measure-frame{
+  position:absolute;
+  top:0;
+  left:0;
+  --corner:6px;
+  --horizontal:linear-gradient(currentColor,currentColor) no-repeat;
+  background:
+    var(--horizontal) top left / var(--corner) 1px,
+    var(--horizontal) top right / var(--corner) 1px,
+    var(--horizontal) bottom left / var(--corner) 1px,
+    var(--horizontal) bottom right / var(--corner) 1px,
+    var(--horizontal) top left / 1px var(--corner),
+    var(--horizontal) top right / 1px var(--corner),
+    var(--horizontal) bottom left / 1px var(--corner),
+    var(--horizontal) bottom right / 1px var(--corner);
+}
+.hover-measure-size{
+  position:absolute;
+  left:clamp(4rem,var(--measure-center),calc(100% - 4rem));
+  top:var(--measure-label-top);
+  transform:translateX(-50%);
+  background:var(--bg);
+  padding:2px 5px;
+  font:600 .6875rem/1.2 var(--mono);
+  white-space:nowrap;
+}
+
 #contact{scroll-margin-top:clamp(1rem,4svh,3rem)}
 @media(prefers-reduced-motion:no-preference){
   html{scroll-behavior:smooth}
