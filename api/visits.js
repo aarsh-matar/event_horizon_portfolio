@@ -1,6 +1,8 @@
 const noCache = { 'Cache-Control': 'no-store' };
 const visitorId = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 const visitorKey = 'aarsh-event-horizon:visitors';
+// Correct the inflated production total while keeping all browser IDs for deduplication.
+const productionCountOffset = 23_864;
 
 async function countVisitors(id) {
   const endpoint = process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL;
@@ -22,7 +24,7 @@ async function countVisitors(id) {
       || !Number.isSafeInteger(total) || total < 0) {
     throw new Error('Visitor storage returned an invalid result');
   }
-  return total;
+  return process.env.VERCEL_ENV === 'production' ? Math.max(0, total - productionCountOffset) : total;
 }
 
 export default {
