@@ -134,3 +134,9 @@ main h3{font-weight:600}
 .contact dl div{display:grid;grid-template-columns:5rem minmax(0,1fr);gap:.75rem;border-top:1px solid var(--rule);padding:.75rem 0}
 .contact dt{color:var(--accent);font-family:"Oxanium",monospace}
 .contact dd{margin:0;overflow-wrap:anywhere}
+
+#contact{scroll-margin-top:clamp(1rem,4svh,3rem)}
+@media(prefers-reduced-motion:no-preference){
+  html{scroll-behavior:smooth}
+  #contact{min-block-size:42svh}
+}
