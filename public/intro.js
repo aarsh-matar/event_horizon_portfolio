@@ -452,7 +452,7 @@ function openingCenter(width, height) {
   };
 }
 
-const signaturePhrases = ['Cha-ching', 'weekend', 'I love AI', 'building cool shit', 'finance larp'];
+const signaturePhrases = ['Cha-ching', 'The Weekend', 'I love AI', 'building cool shit', 'finance larp'];
 const interests = [
   ...signaturePhrases, 'AI / ML', 'FINANCE', 'CASE COMPETITIONS', 'MARKETS',
   'STRATEGY', 'COMPUTER SCIENCE', 'MACHINE LEARNING', 'CASECOMPTARDS', 'ALGORITHMS'
@@ -463,14 +463,15 @@ const lanes = [.23, .71, .41, .86, .54];
 let laneIndex = 0;
 let signal = null;
 let wordsLeft = [...signaturePhrases];
-let nextSignal = 1.7;
+let nextSignal = .65;
+let interestsUnlocked = false;
 
 function launchSignal(time) {
   if (!wordsLeft.length) wordsLeft = [...interests];
   const [word] = wordsLeft.splice(Math.floor(Math.random() * wordsLeft.length), 1);
-  signal = { word, start: time, duration: 6.6 + Math.random() * 1.25, lane: lanes[laneIndex] };
+  signal = { word, start: time, duration: 4.6 + Math.random() * .8, lane: lanes[laneIndex] };
   laneIndex = (laneIndex+1) % lanes.length;
-  nextSignal = time + signal.duration + 2.7 + Math.random() * 1.4;
+  nextSignal = time + signal.duration + .9 + Math.random() * .7;
 }
 
 function traceCurve(points, samples) {
@@ -522,7 +523,7 @@ function drawInterests(time, home, visible, scrollProgress) {
   if (!visible) {
     interestCanvas.hidden = true;
     signal = null;
-    nextSignal = time + 1.7;
+    nextSignal = time + .65;
     return;
   }
   interestCanvas.hidden = false;
@@ -680,7 +681,7 @@ function render(now) {
   const width = canvas.clientWidth || scene.clientWidth;
   const height = canvas.clientHeight || scene.clientHeight;
   const home = openingCenter(width, height);
-  const showInterests = !returning && !reduced.matches && progress < .20;
+  const showInterests = interestsUnlocked && !returning && !reduced.matches && progress < .20;
   drawInterests(orbitTime,home,showInterests,progress);
   if (!usable) {
     if (typing || returning || showInterests) schedule();
@@ -709,7 +710,9 @@ let lastScroll = scrollY;
 addEventListener('scroll', () => {
   const y = scrollY;
   const page = document.scrollingElement;
-  if (!returnTrip && !reduced.matches && y > lastScroll && page.scrollHeight - page.clientHeight - y <= 2) {
+  const reachedEnd = y > lastScroll && page.scrollHeight - page.clientHeight - y <= 2;
+  if (reachedEnd) interestsUnlocked = true;
+  if (!returnTrip && !reduced.matches && reachedEnd) {
     const height = scene.clientHeight;
     const bottom = descent.getBoundingClientRect().bottom;
     returnTrip = { elapsed: 0, lastFrame: null, depth: Math.max(0, height-bottom)/height, arrived: false };
