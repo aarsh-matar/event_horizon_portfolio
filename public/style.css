@@ -17,6 +17,8 @@ body{isolation:isolate}
 .within .space{background:radial-gradient(ellipse at center,#08090e 15%,#191019 78%,#32201e)}
 .descent{height:255svh}
 .scene{background:transparent}
+#interest-stream{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1}
+@media(prefers-reduced-motion:reduce){#interest-stream{display:none}}
 .shade{background:linear-gradient(90deg,#07080bbb 0%,#07080b48 30%,transparent 61%),linear-gradient(0deg,#08090cbb,transparent 27%,transparent 80%,#08090c72)}
 
 main{background:linear-gradient(90deg,#0a090f35,#080910c9 19%,#080910d9 66%,#0a090f39);position:relative}

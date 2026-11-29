@@ -1,4 +1,6 @@
 const canvas = document.querySelector('#horizon');
+const interestCanvas = document.querySelector('#interest-stream');
+const interestContext = interestCanvas.getContext('2d');
 const descent = document.querySelector('.descent');
 const scene = document.querySelector('.scene');
 const heroContents = [...scene.querySelectorAll(':scope > .wrap')];
@@ -70,6 +72,7 @@ function initialize() {
   const fragment = `
     precision highp float;
     uniform vec2 size;
+    uniform vec2 home;
     uniform float progress;
     uniform float depth;
     uniform float orbitTime;
@@ -96,7 +99,7 @@ function initialize() {
     }
     mat2 rotation(float a) { return mat2(cos(a), sin(a), -sin(a), cos(a)); }
 
-    vec3 sky(vec2 p, vec2 tangent, float lensStretch, vec2 tracking) {
+    vec3 sky(vec2 p, vec2 tangent, float lensStretch, vec2 tracking, bool brighter) {
       float nebula = dust((p+tracking*.48)*3.4+12.);
       vec3 color = vec3(.013,.014,.022) + pow(nebula,3.)*vec3(.11,.093,.103);
       for (int i=0;i<3;i++) {
@@ -109,8 +112,10 @@ function initialize() {
         spot -= tangent * dot(spot,tangent) * lensStretch;
         float point = exp(-length(spot)*(15.+layer*5.));
         float twinkle = .83+.17*sin(orbitTime*(.63+seed)+hash(cell+11.)*6.283);
+        float threshold = brighter ? .924+layer*.007 : .948;
+        float light = brighter ? .62+seed*.80 : .48+seed*.65;
         color += mix(vec3(.66,.79,1.),vec3(1.,.83,.62),hash(cell+8.))
-               * point * step(.948,seed) * (.48+seed*.65) * twinkle;
+               * point * step(threshold,seed) * light * twinkle;
       }
       return color;
     }
@@ -162,7 +167,7 @@ function initialize() {
       vec2 bend = p*(1.+.065/(dot(p,p)+.031));
       bend = rotation(lensEdge*.25)*bend;
       float shadow = smoothstep(horizon-.002,horizon+.002,r);
-      vec3 space = sky(bend+center/zoom+vec2(.38,-.21),tangent,.76*lensEdge,tracking)*1.08;
+      vec3 space = sky(bend+center/zoom+vec2(.38,-.21),tangent,.76*lensEdge,tracking,true)*1.08;
       float scatter = exp(-abs(q.x+.24)*2.1-abs(q.y)*4.);
       space += vec3(.077,.039,.019)*scatter;
       vec3 color = mix(vec3(.006,.004,.004),space,shadow);
@@ -199,7 +204,7 @@ function initialize() {
         float f = float(i)/5.;
         float separation = force*(.02+.35*f*f);
         vec2 stretched = (p-direction*separation*r) * (1.1-.25*force);
-        color += max(sky(stretched+vec2(depth*.34,-.41),vec2(0.),0.,vec2(0.))-.033,vec3(0.))
+        color += max(sky(stretched+vec2(depth*.34,-.41),vec2(0.),0.,vec2(0.),false)-.033,vec3(0.))
                * (.12+.08*force);
       }
       return color;
@@ -226,14 +231,9 @@ function initialize() {
         rimSheen = exp(-edge*edge)*(.45+.55*max(0.,offset.y/max(length(offset),.0001)));
       }
       float wide = smoothstep(.72,1.2,aspect);
-      vec2 start = mix(vec2(.051,.170),vec2(aspect*.245,-.005),wide);
+      vec2 entrance = (home-.5)*proportions;
       float plunge = smoothstep(.13,.88,progress);
-      // The object travels at constant world speed; the camera gradually matches it.
-      float pathDistance = orbitTime*.033;
-      float maxLead = mix(.080,.235,wide);
-      float lead = maxLead*(1.-exp(-pathDistance/maxLead));
-      vec2 tracking = heading*(pathDistance-lead);
-      vec2 entrance = start+heading*lead;
+      vec2 tracking = heading*(orbitTime*.047);
       vec2 center = mix(entrance,vec2(0.),smoothstep(0.,.55,progress));
       float initialZoom = mix(.78,1.26,wide);
       float push = initialZoom + 4.4*pow(plunge,2.4);
@@ -300,7 +300,7 @@ function initialize() {
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, lensWidth, lensHeight, 0, gl.RGBA, gl.UNSIGNED_BYTE, buildLensTable());
   gl.uniform1i(gl.getUniformLocation(program, 'lens'), 1);
   gl.activeTexture(gl.TEXTURE0);
-  const names = ['size', 'progress', 'depth', 'orbitTime', 'overlay', 'cursorLens'];
+  const names = ['size', 'home', 'progress', 'depth', 'orbitTime', 'overlay', 'cursorLens'];
   return Object.fromEntries(names.map(name => [name, gl.getUniformLocation(program, name)]));
 }
 
@@ -438,9 +438,99 @@ function updateSubtitle(elapsed) {
 const returnDuration = 1150;
 let returnTrip = null;
 
-function easeReturn(from, to, progress) {
+function smoothstep(from, to, progress) {
   const t = Math.max(0, Math.min(1, (progress-from)/(to-from)));
   return t*t*(3-2*t);
+}
+
+function openingCenter(width, height) {
+  const wide = smoothstep(.72, 1.2, width/height);
+  return {
+    x: width*(.5 + .245*wide) + height*.051*(1-wide),
+    y: height*(.330 + .175*wide),
+    horizon: height*.173*(.78 + .48*wide)
+  };
+}
+
+const interests = [
+  'AI / ML', 'FINANCE', 'CASE COMPETITIONS', 'MARKETS', 'STRATEGY',
+  'COMPUTER SCIENCE', 'MACHINE LEARNING', 'CASECOMPTARDS', 'ALGORITHMS'
+];
+const signals = [];
+let wordsLeft = [];
+let nextSignal = 0;
+let laneSign = -1;
+
+function launchSignal(time) {
+  if (!wordsLeft.length) wordsLeft = [...interests];
+  const [word] = wordsLeft.splice(Math.floor(Math.random() * wordsLeft.length), 1);
+  signals.push({
+    word, start: time - (signals.length ? 0 : .7),
+    duration: 5.3 + Math.random() * 1.25,
+    lane: laneSign * (.20 + Math.random() * .16)
+  });
+  laneSign *= -1;
+  nextSignal = time + 1.5 + Math.random() * .65;
+}
+
+function drawInterests(time, home, visible, scrollProgress) {
+  if (!interestContext) return;
+  const ctx = interestContext;
+  if (!visible) {
+    interestCanvas.hidden = true;
+    signals.length = 0;
+    nextSignal = time;
+    return;
+  }
+  interestCanvas.hidden = false;
+  const width = interestCanvas.clientWidth;
+  const height = interestCanvas.clientHeight;
+  if (!width || !height) return;
+  const ratio = Math.min(devicePixelRatio, 1.3, 1500/width);
+  const pixelWidth = Math.round(width * ratio);
+  const pixelHeight = Math.round(height * ratio);
+  if (interestCanvas.width !== pixelWidth || interestCanvas.height !== pixelHeight) {
+    interestCanvas.width = pixelWidth;
+    interestCanvas.height = pixelHeight;
+  }
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+  if (time >= nextSignal) launchSignal(time);
+
+  const fontSize = Math.min(17, Math.max(12, width*.014));
+  ctx.font = '600 ' + fontSize + 'px Oxanium, monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (let index = signals.length-1; index >= 0; index--) {
+    const signal = signals[index];
+    const t = (time-signal.start) / signal.duration;
+    if (t >= 1) {
+      signals.splice(index, 1);
+      continue;
+    }
+    const remaining = 1-Math.pow(t, 1.95);
+    const wordWidth = ctx.measureText(signal.word).width;
+    const pull = smoothstep(.54, .98, t);
+    const curl = Math.sign(signal.lane) * pull * 1.13;
+    const distance = remaining*(home.x+wordWidth*.56);
+    const x = home.x-distance*Math.cos(curl);
+    const y = home.y+height*signal.lane*remaining + distance*Math.sin(curl)*.74;
+    const fromHorizon = Math.hypot(x-home.x, y-home.y);
+    const fade = smoothstep(home.horizon*.68,home.horizon*1.28,fromHorizon)
+               * smoothstep(.02,.19,t) * (1-smoothstep(.02,.20,scrollProgress));
+    if (fade <= .01) continue;
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(-signal.lane*.33-curl*.77);
+    ctx.scale(1+pull*1.15, 1-pull*.78);
+    ctx.globalAlpha = fade*.84;
+    ctx.fillStyle = '#ffe3b8';
+    ctx.shadowColor = '#e9973baa';
+    ctx.shadowBlur = 6 + pull*8;
+    ctx.fillText(signal.word,0,0);
+    ctx.restore();
+  }
 }
 
 function returnToSurface() {
@@ -460,9 +550,9 @@ function updateReturn(now, usable) {
   returnTrip.lastFrame = now;
   const t = reduced.matches ? 1 : Math.min(1, returnTrip.elapsed/returnDuration);
   root.classList.toggle('returning-fallback', !usable);
-  root.style.setProperty('--return-interior', 1-easeReturn(0, .32, t));
-  root.style.setProperty('--return-hero', easeReturn(.64, 1, t));
-  root.style.setProperty('--return-cover', easeReturn(.04, .41, t)*(1-easeReturn(.62, 1, t)));
+  root.style.setProperty('--return-interior', 1-smoothstep(0, .32, t));
+  root.style.setProperty('--return-hero', smoothstep(.64, 1, t));
+  root.style.setProperty('--return-cover', smoothstep(.04, .41, t)*(1-smoothstep(.62, 1, t)));
 
   if (t >= .50 && !returnTrip.arrived) {
     returnTrip.arrived = true;
@@ -477,7 +567,7 @@ function updateReturn(now, usable) {
     return null;
   }
 
-  const flight = easeReturn(.09, .93, t);
+  const flight = smoothstep(.09, .93, t);
   return { progress: 1-flight, depth: returnTrip.depth*(1-flight) };
 }
 
@@ -525,16 +615,22 @@ function render(now) {
   const fallback = usable && progress < .75 ? 1 : Math.max(0, 1-progress*1.8);
   descent.style.setProperty('--hero-opacity', reduced.matches ? 1 : (1-blend)*fallback);
   for (const group of heroContents) group.inert = !reduced.matches && (Boolean(returning) || blend >= .99 || progress > .6);
+  orbitTime += animating ? Math.min(.05, (now-lastDraw)/1000) : 0;
+  lastDraw = now;
+  const width = canvas.clientWidth || scene.clientWidth;
+  const height = canvas.clientHeight || scene.clientHeight;
+  const home = openingCenter(width, height);
+  const showInterests = !returning && !reduced.matches && progress < .20;
+  drawInterests(orbitTime,home,showInterests,progress);
   if (!usable) {
-    if (typing || returning) schedule();
+    if (typing || returning || showInterests) schedule();
     return;
   }
 
   gl.uniform2f(shader.size, canvas.width, canvas.height);
+  gl.uniform2f(shader.home, home.x/width, 1-home.y/height);
   gl.uniform1f(shader.progress, returning?.progress ?? progress);
   gl.uniform1f(shader.depth, returning?.depth ?? depth);
-  orbitTime += animating ? Math.min(.05, (now-lastDraw)/1000) : 0;
-  lastDraw = now;
   gl.uniform1f(shader.orbitTime, orbitTime);
   gl.uniform1f(shader.overlay, blend);
   if (pointerLens && !reduced.matches) {
