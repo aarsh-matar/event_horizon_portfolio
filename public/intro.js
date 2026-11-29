@@ -452,25 +452,68 @@ function openingCenter(width, height) {
   };
 }
 
+const signaturePhrases = ['Cha-ching', 'weekend', 'I love AI', 'building cool shit', 'finance larp'];
 const interests = [
-  'AI / ML', 'FINANCE', 'CASE COMPETITIONS', 'MARKETS', 'STRATEGY',
-  'COMPUTER SCIENCE', 'MACHINE LEARNING', 'CASECOMPTARDS', 'ALGORITHMS'
+  ...signaturePhrases, 'AI / ML', 'FINANCE', 'CASE COMPETITIONS', 'MARKETS',
+  'STRATEGY', 'COMPUTER SCIENCE', 'MACHINE LEARNING', 'CASECOMPTARDS', 'ALGORITHMS'
 ];
-const signals = [];
-let wordsLeft = [];
-let nextSignal = 0;
-let laneSign = -1;
+const headingElement = document.querySelector('.title h1');
+const mast = document.querySelector('.scene .mast');
+const lanes = [.23, .71, .41, .86, .54];
+let laneIndex = 0;
+let signal = null;
+let wordsLeft = [...signaturePhrases];
+let nextSignal = 1.7;
 
 function launchSignal(time) {
   if (!wordsLeft.length) wordsLeft = [...interests];
   const [word] = wordsLeft.splice(Math.floor(Math.random() * wordsLeft.length), 1);
-  signals.push({
-    word, start: time - (signals.length ? 0 : .7),
-    duration: 5.3 + Math.random() * 1.25,
-    lane: laneSign * (.20 + Math.random() * .16)
-  });
-  laneSign *= -1;
-  nextSignal = time + 1.5 + Math.random() * .65;
+  signal = { word, start: time, duration: 6.6 + Math.random() * 1.25, lane: lanes[laneIndex] };
+  laneIndex = (laneIndex+1) % lanes.length;
+  nextSignal = time + signal.duration + 2.7 + Math.random() * 1.4;
+}
+
+function traceCurve(points, samples) {
+  const [a, b, c, d] = points;
+  for (let i = samples.length ? 1 : 0; i <= 24; i++) {
+    const t = i/24;
+    const u = 1-t;
+    const x = u*u*u*a.x + 3*u*u*t*b.x + 3*u*t*t*c.x + t*t*t*d.x;
+    const y = u*u*u*a.y + 3*u*u*t*b.y + 3*u*t*t*c.y + t*t*t*d.y;
+    const last = samples.at(-1);
+    const distance = last ? last.distance + Math.hypot(x-last.x, y-last.y) : 0;
+    samples.push({ x, y, distance });
+  }
+}
+
+function signalPath(home, start, ceiling) {
+  const radius = home.horizon;
+  const shoulder = { x: Math.max(home.x*.46, home.x-2.24*radius), y: Math.min(ceiling,home.y-.46*radius) };
+  const crest = Math.min(ceiling-.15*radius,home.y-.96*radius);
+  const inward = { x: home.x-.22*radius, y: Math.min(ceiling,home.y-.68*radius) };
+  const points = [];
+  traceCurve([start,
+    { x: start.x+(shoulder.x-start.x)*.41, y: start.y },
+    { x: shoulder.x-.33*radius, y: Math.min(ceiling,shoulder.y+.17*radius) },
+    shoulder
+  ], points);
+  traceCurve([shoulder,
+    { x: shoulder.x+.44*radius, y: shoulder.y-.23*radius },
+    { x: home.x-1.04*radius, y: crest },
+    inward
+  ], points);
+  return points;
+}
+
+function pointOnSignalPath(path, distance) {
+  const index = path.findIndex(point => point.distance >= distance);
+  if (index <= 0) return null;
+  const before = path[index-1];
+  const after = path[index];
+  const t = (distance-before.distance)/(after.distance-before.distance);
+  const dx = after.x-before.x;
+  const dy = after.y-before.y;
+  return { x: before.x+dx*t, y: before.y+dy*t, angle: Math.atan2(dy,dx) };
 }
 
 function drawInterests(time, home, visible, scrollProgress) {
@@ -478,8 +521,8 @@ function drawInterests(time, home, visible, scrollProgress) {
   const ctx = interestContext;
   if (!visible) {
     interestCanvas.hidden = true;
-    signals.length = 0;
-    nextSignal = time;
+    signal = null;
+    nextSignal = time + 1.7;
     return;
   }
   interestCanvas.hidden = false;
@@ -496,41 +539,58 @@ function drawInterests(time, home, visible, scrollProgress) {
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   ctx.clearRect(0, 0, width, height);
   if (time >= nextSignal) launchSignal(time);
+  if (!signal) return;
+  const age = (time-signal.start)/signal.duration;
+  if (age >= 1) {
+    signal = null;
+    return;
+  }
 
   const fontSize = Math.min(17, Math.max(12, width*.014));
+  const top = interestCanvas.getBoundingClientRect().top;
+  const ceiling = headingElement.getBoundingClientRect().top-top-fontSize;
+  const upper = Math.min(ceiling-fontSize, Math.max(height*.12, mast.getBoundingClientRect().bottom-top+fontSize));
+  const startY = upper + (ceiling-upper)*signal.lane;
   ctx.font = '600 ' + fontSize + 'px Oxanium, monospace';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  for (let index = signals.length-1; index >= 0; index--) {
-    const signal = signals[index];
-    const t = (time-signal.start) / signal.duration;
-    if (t >= 1) {
-      signals.splice(index, 1);
-      continue;
-    }
-    const remaining = 1-Math.pow(t, 1.95);
-    const wordWidth = ctx.measureText(signal.word).width;
-    const pull = smoothstep(.54, .98, t);
-    const curl = Math.sign(signal.lane) * pull * 1.13;
-    const distance = remaining*(home.x+wordWidth*.56);
-    const x = home.x-distance*Math.cos(curl);
-    const y = home.y+height*signal.lane*remaining + distance*Math.sin(curl)*.74;
-    const fromHorizon = Math.hypot(x-home.x, y-home.y);
-    const fade = smoothstep(home.horizon*.68,home.horizon*1.28,fromHorizon)
-               * smoothstep(.02,.19,t) * (1-smoothstep(.02,.20,scrollProgress));
-    if (fade <= .01) continue;
+  const letters = Array.from(signal.word, glyph => ({ glyph, width: ctx.measureText(glyph).width }));
+  const textWidth = letters.reduce((length, letter) => length+letter.width, 0);
+  const path = signalPath(home, { x: -textWidth*.66-8, y: startY }, ceiling);
+  const pathLength = path.at(-1).distance;
+  const travel = .60*age+.40*age*age;
+  const head = pathLength*travel;
+  const fade = smoothstep(.02,.13,age)*(1-smoothstep(.91,1,age))*(1-smoothstep(.02,.20,scrollProgress));
 
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0,0,width,Math.max(0,ceiling+fontSize*.55));
+  ctx.clip();
+  ctx.fillStyle = '#ffe3b8';
+  ctx.strokeStyle = '#29150e';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 1.5;
+  ctx.shadowColor = '#e9973baa';
+  let offset = -textWidth/2;
+  const stretch = smoothstep(.51,.89,travel);
+  for (const { glyph, width: advance } of letters) {
+    const position = pointOnSignalPath(path, head+(offset+advance/2)*(1+1.35*stretch));
+    offset += advance;
+    if (!position || glyph === ' ') continue;
+    const radial = Math.hypot(position.x-home.x,position.y-home.y);
+    const absorbed = smoothstep(home.horizon*.80,home.horizon*1.12,radial);
+    if (absorbed <= .01) continue;
     ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(-signal.lane*.33-curl*.77);
-    ctx.scale(1+pull*1.15, 1-pull*.78);
-    ctx.globalAlpha = fade*.84;
-    ctx.fillStyle = '#ffe3b8';
-    ctx.shadowColor = '#e9973baa';
-    ctx.shadowBlur = 6 + pull*8;
-    ctx.fillText(signal.word,0,0);
+    ctx.translate(position.x,position.y);
+    ctx.rotate(position.angle);
+    ctx.scale(1+1.28*stretch,1-.67*stretch);
+    ctx.globalAlpha = fade*absorbed*.91;
+    ctx.shadowBlur = 5+stretch*9;
+    ctx.strokeText(glyph,0,0);
+    ctx.fillText(glyph,0,0);
     ctx.restore();
   }
+  ctx.restore();
 }
 
 function returnToSurface() {
