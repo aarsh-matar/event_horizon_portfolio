@@ -506,7 +506,7 @@ function drawInterests(time, home, visible, scrollProgress) {
     return;
   }
 
-  const fontSize = Math.min(17, Math.max(12, width*.014));
+  const fontSize = Math.min(24, Math.max(16, width*.020));
   const top = interestCanvas.getBoundingClientRect().top;
   const ceiling = headingElement.getBoundingClientRect().top-top-fontSize;
   const upper = Math.min(ceiling-fontSize, Math.max(height*.12, mast.getBoundingClientRect().bottom-top+fontSize));
