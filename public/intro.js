@@ -68,7 +68,6 @@ function initialize() {
     uniform float progress;
     uniform float depth;
     uniform float orbitTime;
-    uniform float approachZoom;
     uniform float overlay;
     uniform vec3 cursorLens;
     uniform sampler2D hero;
@@ -229,7 +228,7 @@ function initialize() {
       vec2 tracking = heading*(orbitTime*.098);
       vec2 center = mix(entrance,vec2(0.),smoothstep(0.,.55,progress));
       float initialZoom = mix(.78,1.26,wide);
-      float push = initialZoom*approachZoom + 4.4*pow(plunge,2.4);
+      float push = initialZoom + 4.4*pow(plunge,2.4);
       float edge = max(abs(uv.x-.5),abs(uv.y-.5))*2.;
       float warp = smoothstep(.21,.83,progress);
       float radial = length(plane);
@@ -293,7 +292,7 @@ function initialize() {
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, lensWidth, lensHeight, 0, gl.RGBA, gl.UNSIGNED_BYTE, buildLensTable());
   gl.uniform1i(gl.getUniformLocation(program, 'lens'), 1);
   gl.activeTexture(gl.TEXTURE0);
-  const names = ['size', 'home', 'progress', 'depth', 'orbitTime', 'approachZoom', 'overlay', 'cursorLens'];
+  const names = ['size', 'home', 'progress', 'depth', 'orbitTime', 'overlay', 'cursorLens'];
   return Object.fromEntries(names.map(name => [name, gl.getUniformLocation(program, name)]));
 }
 
@@ -478,18 +477,18 @@ function pointOnSignalPath(path, distance) {
 }
 
 function drawInterests(time, home, visible, scrollProgress) {
-  if (!interestContext) return 1;
+  if (!interestContext) return;
   const ctx = interestContext;
   if (!visible) {
     interestCanvas.hidden = true;
     signal = null;
     nextSignal = time + .65;
-    return 1;
+    return;
   }
   interestCanvas.hidden = false;
   const width = interestCanvas.clientWidth;
   const height = interestCanvas.clientHeight;
-  if (!width || !height) return 1;
+  if (!width || !height) return;
   const ratio = Math.min(devicePixelRatio, 1.3, 1500/width);
   const pixelWidth = Math.round(width * ratio);
   const pixelHeight = Math.round(height * ratio);
@@ -500,13 +499,12 @@ function drawInterests(time, home, visible, scrollProgress) {
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   ctx.clearRect(0, 0, width, height);
   if (time >= nextSignal) launchSignal(time);
-  if (!signal) return 1;
+  if (!signal) return;
   const age = (time-signal.start)/signal.duration;
-  const visibility = 1-smoothstep(.02,.20,scrollProgress);
-  // Fly toward the phrase first, then ease back during the gap between phrases.
-  const approach = smoothstep(.10,.84,age)*(1-smoothstep(1,1.17,age))*visibility;
-  const zoom = 1+.24*approach;
-  if (age >= 1) return zoom;
+  if (age >= 1) {
+    signal = null;
+    return;
+  }
 
   const fontSize = Math.min(24, Math.max(16, width*.020));
   const top = interestCanvas.getBoundingClientRect().top;
@@ -518,14 +516,12 @@ function drawInterests(time, home, visible, scrollProgress) {
   ctx.textBaseline = 'middle';
   const letters = Array.from(signal.word, glyph => ({ glyph, width: ctx.measureText(glyph).width }));
   const textWidth = letters.reduce((length, letter) => length+letter.width, 0);
-  const lens = { ...home, horizon: home.horizon*zoom };
-  const path = signalPath(lens, { x: 12, y: startY }, ceiling);
+  const path = signalPath(home, { x: -textWidth*.66-8, y: startY }, ceiling);
   const pathLength = path.at(-1).distance;
+  // Each letter follows the same accelerating curve with a fixed delay.
   const wordLag = textWidth/pathLength;
-  // Let each phrase settle on the left while the hole closes in, then pull it through the curve.
-  const entrance = (textWidth+12)*(1-smoothstep(0,.24,age));
-  const head = wordLag+.10*age+.90*smoothstep(.52,1,age);
-  const fade = smoothstep(.02,.13,age)*(1-smoothstep(.91,1,age))*visibility;
+  const head = age*(1+wordLag);
+  const fade = smoothstep(.02,.13,age)*(1-smoothstep(.91,1,age))*(1-smoothstep(.02,.20,scrollProgress));
 
   ctx.save();
   ctx.beginPath();
@@ -539,14 +535,15 @@ function drawInterests(time, home, visible, scrollProgress) {
   let offset = -textWidth;
   for (const { glyph, width: advance } of letters) {
     const progress = head+(offset+advance/2)/pathLength;
-    const stretch = smoothstep(.48,.93,progress);
-    const position = progress > 0 && progress < 1 ? pointOnSignalPath(path, pathLength*progress) : null;
+    const travel = .55*progress+.45*progress*progress;
+    const stretch = smoothstep(.48,.93,travel);
+    const position = progress > 0 && progress < 1 ? pointOnSignalPath(path, pathLength*travel) : null;
     offset += advance;
     if (!position || glyph === ' ') continue;
-    const absorbed = 1-smoothstep(.84,1,progress);
+    const absorbed = 1-smoothstep(.84,1,travel);
     if (absorbed <= .01) continue;
     ctx.save();
-    ctx.translate(position.x-entrance,position.y);
+    ctx.translate(position.x,position.y);
     ctx.rotate(position.angle);
     ctx.scale(1+1.28*stretch,1-.67*stretch);
     ctx.globalAlpha = fade*absorbed*.91;
@@ -556,7 +553,6 @@ function drawInterests(time, home, visible, scrollProgress) {
     ctx.restore();
   }
   ctx.restore();
-  return zoom;
 }
 
 function returnToSurface() {
@@ -640,7 +636,7 @@ function render(now) {
   const height = canvas.clientHeight || scene.clientHeight;
   const home = openingCenter(width, height);
   const showInterests = interestsUnlocked && !returning && !reduced.matches && progress < .20;
-  const approachZoom = drawInterests(orbitTime,home,showInterests,progress);
+  drawInterests(orbitTime,home,showInterests,progress);
   if (!usable) {
     if (scrambling || returning || showInterests) schedule();
     return;
@@ -651,7 +647,6 @@ function render(now) {
   gl.uniform1f(shader.progress, returning?.progress ?? progress);
   gl.uniform1f(shader.depth, returning?.depth ?? depth);
   gl.uniform1f(shader.orbitTime, orbitTime);
-  gl.uniform1f(shader.approachZoom, approachZoom);
   gl.uniform1f(shader.overlay, blend);
   if (pointerLens && !reduced.matches) {
     gl.uniform3f(shader.cursorLens, pointerLens.x / canvas.clientWidth,
