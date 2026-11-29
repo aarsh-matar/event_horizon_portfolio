@@ -12,6 +12,7 @@
 <script src="/cursor-lens.js" defer></script>
 <script src="/intro.js" defer></script>
 <script src="/visits.js" defer></script>
+<script src="/contact.js" defer></script>
 </head>
 <body>
 <div class="space" aria-hidden="true"><canvas id="horizon"></canvas></div>
@@ -55,8 +56,16 @@
   <section class="wrap contact" id="contact" tabindex="-1" aria-labelledby="contact-title">
     <h2 id="contact-title">Contact</h2>
     <dl>
-      <div><dt>Email</dt><dd><a href="mailto:aarsh.26853@sscbs.du.ac.in">aarsh.26853@sscbs.du.ac.in</a></dd></div>
+      <div>
+        <dt>Email</dt>
+        <dd class="contact-email">
+          <a id="contact-email" href="mailto:aarsh.26853@sscbs.du.ac.in">aarsh.26853@sscbs.du.ac.in</a>
+          <button id="copy-email" type="button" hidden>Copy address</button>
+          <span id="copy-email-status" role="status"></span>
+        </dd>
+      </div>
       <div><dt>Phone</dt><dd><a href="tel:+919310103787">+91 93101 03787</a></dd></div>
+      <div><dt>LinkedIn</dt><dd><a href="https://www.linkedin.com/in/aarsh-raj-singh/">Aarsh Raj Singh</a></dd></div>
       <div><dt>Reddit</dt><dd><a href="https://www.reddit.com/user/matarkulchaa/">u/matarkulchaa</a></dd></div>
       <div><dt>Discord</dt><dd>zenith_nintynight</dd></div>
     </dl>
