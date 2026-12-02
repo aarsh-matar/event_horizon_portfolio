@@ -82,11 +82,20 @@ main,.end{font-family:"Barlow","Helvetica Neue",sans-serif}
 main h2,main h3,.member-count,.cases .placement{font-family:"Oxanium","Courier New",monospace}
 main h2{font-weight:650;letter-spacing:-.035em}
 main h3{font-weight:600}
+.profile-section{display:grid;grid-template-columns:1fr 1.4fr;gap:2rem}
+.profile-section > p{margin-top:0}
+.experience li{display:flex;align-items:flex-start;gap:1rem;padding-block:1rem}
+.experience h3{color:var(--ink)}
+.experience h3 a:hover{color:var(--accent)}
+.experience-mark{flex:none;border:1px solid var(--rule);border-radius:4px}
+.skills-list{display:flex;flex-wrap:wrap;gap:.5rem;padding:0;margin:0 0 1rem;list-style:none}
+.skills-list li{padding:.2rem .65rem;border:1px solid var(--rule);color:var(--ink)}
 .cases .placement,.member-count{font-variant-numeric:tabular-nums}
 .cases li{grid-template-columns:1fr max-content}
 .cases .placement{font-size:.95rem;font-weight:600;letter-spacing:.035em;color:var(--accent)}
 
 @media(max-width:680px){
+  .profile-section{grid-template-columns:1fr;gap:.6rem}
   .cases li{grid-template-columns:1fr;gap:.4rem}
   .cases .placement{grid-column:auto}
 }
