@@ -1,16 +1,17 @@
-const emailLink = document.getElementById('contact-email');
-const copyEmailButton = document.getElementById('copy-email');
-const copyEmailStatus = document.getElementById('copy-email-status');
-
 if (navigator.clipboard?.writeText) {
-  copyEmailButton.hidden = false;
-  copyEmailButton.addEventListener('click', async () => {
-    copyEmailStatus.textContent = '';
-    try {
-      await navigator.clipboard.writeText(emailLink.textContent.trim());
-      copyEmailStatus.textContent = 'Email address copied.';
-    } catch {
-      copyEmailStatus.textContent = 'Couldn’t copy. Select the email address to copy it manually.';
-    }
-  });
+  for (const email of document.querySelectorAll('.contact-email')) {
+    const address = email.querySelector('a').textContent.trim();
+    const button = email.querySelector('.copy-email');
+    const status = email.querySelector('.copy-email-status');
+    button.hidden = false;
+    button.addEventListener('click', async () => {
+      status.textContent = '';
+      try {
+        await navigator.clipboard.writeText(address);
+        status.textContent = 'Email address copied.';
+      } catch {
+        status.textContent = 'Couldn’t copy. Select the email address to copy it manually.';
+      }
+    });
+  }
 }
