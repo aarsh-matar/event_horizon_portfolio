@@ -108,10 +108,16 @@ main h3{font-weight:600}
   background:#0e0d14;
   font:600 clamp(1rem,1.5vw,1.2rem)/1.25 "Oxanium",var(--mono);
 }
-.interest-cards li:first-child{
-  border-color:#ffc9935c;
-  color:var(--accent);
-  background:#1a1315;
+@media(hover:hover){
+  .interest-cards li:hover{
+    border-color:#ffc9935c;
+    color:var(--accent);
+    background:#1a1315;
+    box-shadow:0 0 1rem #ffc99328;
+  }
+}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+  .interest-cards li{transition:color .16s ease,border-color .16s ease,background-color .16s ease,box-shadow .16s ease}
 }
 .cases .placement,.member-count{font-variant-numeric:tabular-nums}
 .cases li{grid-template-columns:1fr max-content}
