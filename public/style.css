@@ -109,6 +109,7 @@ main h3{font-weight:600}
   font:600 clamp(1rem,1.5vw,1.2rem)/1.25 "Oxanium",var(--mono);
 }
 @media(hover:hover){
+  .skills-list li:hover,
   .interest-cards li:hover{
     border-color:#ffc9935c;
     color:var(--accent);
@@ -117,6 +118,7 @@ main h3{font-weight:600}
   }
 }
 @media(hover:hover) and (prefers-reduced-motion:no-preference){
+  .skills-list li,
   .interest-cards li{transition:color .16s ease,border-color .16s ease,background-color .16s ease,box-shadow .16s ease}
 }
 .cases .placement,.member-count{font-variant-numeric:tabular-nums}
