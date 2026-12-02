@@ -83,7 +83,6 @@ main h2,main h3,.member-count,.cases .placement{font-family:"Oxanium","Courier N
 main h2{font-weight:650;letter-spacing:-.035em}
 main h3{font-weight:600}
 .profile-section{display:grid;grid-template-columns:1fr 1.4fr;gap:2rem}
-.profile-section > p{margin-top:0}
 .profile-entry{display:flex;align-items:flex-start;gap:1rem}
 .experience li{padding-block:1rem}
 .experience h3{color:var(--ink)}
@@ -91,6 +90,29 @@ main h3{font-weight:600}
 .profile-mark{flex:none;border:1px solid var(--rule);border-radius:4px}
 .skills-list{display:flex;flex-wrap:wrap;gap:.5rem;padding:0;margin:0 0 1rem;list-style:none}
 .skills-list li{padding:.2rem .65rem;border:1px solid var(--rule);color:var(--ink)}
+.interest-cards{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:.65rem;
+  margin:0;
+  padding:0;
+  list-style:none;
+}
+.interest-cards li{
+  display:flex;
+  align-items:center;
+  min-block-size:3.5rem;
+  padding:.8rem clamp(.75rem,1.5vw,1.15rem);
+  border:1px solid var(--rule);
+  border-radius:4px;
+  background:#0e0d14;
+  font:600 clamp(1rem,1.5vw,1.2rem)/1.25 "Oxanium",var(--mono);
+}
+.interest-cards li:first-child{
+  border-color:#ffc9935c;
+  color:var(--accent);
+  background:#1a1315;
+}
 .cases .placement,.member-count{font-variant-numeric:tabular-nums}
 .cases li{grid-template-columns:1fr max-content}
 .cases .placement{font-size:.95rem;font-weight:600;letter-spacing:.035em;color:var(--accent)}
