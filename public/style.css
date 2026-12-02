@@ -65,17 +65,15 @@ main section{width:min(100% - 14rem,70rem)}
 @media(prefers-reduced-motion:reduce){.name-visual .name-caret{display:none}}
 
 .mast .barcode{font-family:"Libre Barcode 39 Text",var(--mono);font-size:3.25rem;font-weight:400;letter-spacing:0;line-height:1}
-.mast nav{gap:clamp(.45rem,1.4vw,.8rem)}
-.mast nav a{
-  display:inline-flex;
-  align-items:center;
-  justify-content:center;
-  min-block-size:44px;
-  padding-inline:clamp(.65rem,1.4vw,1rem);
-  border:1px solid var(--rule);
-  border-radius:4px;
-  background:#0e0d14;
-  text-decoration:none;
+.mast nav{
+  flex-wrap:wrap;
+  justify-content:flex-end;
+  gap:.55rem clamp(.85rem,2.2vw,1.7rem);
+}
+.mast nav a{white-space:nowrap}
+@media(max-width:600px){
+  .scene .mast{align-items:flex-start;flex-direction:column;gap:.65rem}
+  .mast nav{justify-content:flex-start}
 }
 .title .subtitle{
   display:grid;
@@ -121,7 +119,6 @@ main h3{font-weight:600}
   font:600 clamp(1rem,1.5vw,1.2rem)/1.25 "Oxanium",var(--mono);
 }
 @media(hover:hover){
-  .mast nav a:hover,
   .skills-list li:hover,
   .interest-cards li:hover{
     border-color:#ffc9935c;
@@ -131,7 +128,6 @@ main h3{font-weight:600}
   }
 }
 @media(hover:hover) and (prefers-reduced-motion:no-preference){
-  .mast nav a,
   .skills-list li,
   .interest-cards li{transition:color .16s ease,border-color .16s ease,background-color .16s ease,box-shadow .16s ease}
 }
